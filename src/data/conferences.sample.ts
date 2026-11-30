@@ -73,6 +73,8 @@ export const sampleConferences: Conference[] = rows.map(
     city,
     startDate: start,
     endDate: addDays(start, days),
+    // Placeholder deadlines until ICF supplies real ones: pre-enrolment closes 30 days and standard participation 15 days before the start.
+    registrationDeadlines: { pre: addDays(start, -29), standard: addDays(start, -14) },
     mode,
     status,
     featured,

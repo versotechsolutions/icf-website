@@ -9,8 +9,7 @@ import { TextField } from '@/components/forms/Fields';
 import { email, phone, required } from '@/utils/validation';
 
 /**
- * Floating "Subscribe" button, fixed to the bottom-right corner of every event page so it stays visible while
- * scrolling. Opens a popup asking for name, email and mobile; on submit the conference and its event link are
+ * "Subscribe" button, kept in view on every event page by FloatingActions. Opens a popup asking for name, email and mobile; on submit the conference and its event link are
  * added automatically (see services/subscriptions.ts).
  */
 export function SubscribeButton() {
@@ -48,7 +47,7 @@ export function SubscribeButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gold-400 px-5 py-3 text-[0.95rem] font-bold text-navy-950 shadow-[var(--shadow-panel)] ring-2 ring-white transition-colors hover:bg-gold-300"
+        className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gold-400 px-5 py-3 text-[0.95rem] font-bold text-navy-950 shadow-[var(--shadow-panel)] ring-2 ring-white transition-colors hover:bg-gold-300 sm:flex-none"
       >
         <BellRing aria-hidden className="size-[1.1rem]" />
         Subscribe

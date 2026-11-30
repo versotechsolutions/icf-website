@@ -33,6 +33,8 @@ export interface Conference {
   /** ISO date (yyyy-mm-dd). Sample data only. */
   startDate: string;
   endDate: string;
+  /** Last day (ISO) of each registration fee period. Sample data only. */
+  registrationDeadlines?: { pre: string; standard: string };
   mode: ConferenceMode;
   status: ConferenceStatus;
   featured?: boolean;

@@ -37,6 +37,7 @@ The Phase 1 frontend has been built without waiting for the items below. Each on
 | B9 | Organisation registration is "Not yet registered". Should any legal entity name appear in the footer copyright? | "© International Conference Forum (ICF)" |
 | B10 | Reference website igaeglobal.com | It could not be reviewed from the development environment: the site blocks automated access (HTTP 403). The structure follows the client documents, which mirror that site's information architecture. |
 | B11 | Presentation guidelines text for the event site's Submission > Presentation Guidelines page | Page shows "To be published by ICF" and links online presenters to the video conference guide |
+| B12 | Pre-enrolment and standard participation deadlines for each conference | Sample deadlines: pre-enrolment closes 30 days and standard participation 15 days before the conference starts (as on the reference site). Once a deadline passes, that column's fees are struck through and cannot be chosen |
 
 ## C. Phase 2 items noted in the documents (not started)
 

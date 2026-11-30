@@ -119,9 +119,27 @@ await test('Join as Attendee preselects the Listener / Attendee fee', async () =
   const [btn] = await page.$$('xpath/.//a[normalize-space(.)="Join as Attendee"]');
   await btn.click();
   await page.waitForFunction(() => location.pathname === '/event/icicgb-26/registration');
-  await page.waitForSelector('input[name=registration-fee]:checked');
-  const fee = await page.$eval('input[name=registration-fee]:checked', (i) => i.value);
-  assert(fee === 'Listener / Attendee|pre', `selected fee: ${fee}`);
+  await page.waitForSelector('input[name=registration-fee]');
+  assert((await page.$eval('#f-category', (s) => s.value)) === 'Listener / Attendee', 'attendee category not preselected');
+  // The first fee period that is still open is chosen; once every deadline has passed the page says registration has closed.
+  const open = await page.$('input[name=registration-fee]:not(:disabled)');
+  if (open) {
+    const period = await open.evaluate((i) => i.value.split('|')[1]);
+    const fee = await page.$eval('input[name=registration-fee]:checked', (i) => i.value);
+    assert(fee === `Listener / Attendee|${period}`, `selected fee: ${fee}`);
+  } else {
+    assert((await page.$eval('#fees', (f) => f.textContent)).includes('has closed'), 'closed registration not announced');
+  }
+});
+
+await test('Fee periods past their deadline are struck through and cannot be chosen', async () => {
+  await go('/event/icicgb-26/registration');
+  const heads = await page.$$eval('#fees thead th', (t) => t.map((x) => x.textContent));
+  assert(heads.slice(1).every((h) => /(Until|Closed) \d/.test(h)), `deadline headings: ${heads.join(' / ')}`);
+  const cells = await page.$$eval('#fees input[name=registration-fee]', (r) =>
+    r.map((i) => ({ closed: i.disabled, struck: getComputedStyle(i.nextElementSibling).textDecorationLine.includes('line-through') })),
+  );
+  assert(cells.every((c) => c.closed === c.struck), 'closed fees must be struck through and disabled');
 });
 
 await test('Event Subscribe popup validates and captures the event link', async () => {
@@ -220,13 +238,17 @@ await test('Registration completes with valid data', async () => {
   await c.type('Japan');
   await page.keyboard.press('Enter');
   await page.type('#f-institution', 'Example University');
-  const conf = await page.$eval('#f-conference option:nth-child(2)', (o) => o.value);
+  // The last conference is furthest away, so its registration is still open.
+  const conf = await page.$eval('#f-conference option:last-child', (o) => o.value);
   await page.select('#f-conference', conf);
   await page.select('#f-category', 'Listener / Attendee');
+  const period = await page.$eval('#f-period', (s) => [...s.options].find((o) => !o.text.includes('(closed)'))?.value);
+  assert(period, 'no open fee period for the chosen conference');
+  await page.select('#f-period', period);
   await page.click('#f-consent');
   await page.click('#register-form form button[type=submit]');
   await page.waitForFunction(() => document.body.innerText.includes('Registration details checked'));
-  assert((await page.content()).includes('$200.00'), 'pre-enrolment listener fee not shown');
+  assert((await page.content()).includes(period === 'pre' ? '$200.00' : '$230.00'), 'listener fee not shown');
 });
 
 await test('Call for papers search filters themes', async () => {

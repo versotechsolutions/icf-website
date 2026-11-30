@@ -1,15 +1,27 @@
-import { CalendarDays, FileText, FileUp, Handshake, Lightbulb, MapPin, MonitorPlay, TrendingUp, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, CircleArrowRight, FileText, FileUp, Handshake, Laptop, Lightbulb, MapPin, TrendingUp, Users } from 'lucide-react';
 import { pillars } from '@/data/content';
 import { countryByCode } from '@/data/countries';
 import { topicBySlug } from '@/data/topics';
 import { useSitePath } from '@/hooks/useEventSite';
 import { Container } from '@/components/ui/Container';
-import { ButtonLink } from '@/components/ui/Button';
 import { SampleTag } from '@/components/ui/Notice';
+import { cn } from '@/utils/cn';
 import { formatDateRange } from '@/utils/format';
 import type { Conference } from '@/types';
 
 const pillarIcons = [Users, Lightbulb, Handshake, TrendingUp];
+
+/** Banner call-to-action buttons: rounded pills that lift and glow gently on hover. */
+const ctaClass =
+  'relative inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[0.95rem] font-bold transition duration-200 hover:-translate-y-0.5';
+const ctaGold =
+  'bg-gradient-to-b from-[#f7dc8e] via-gold-300 to-gold-500 text-navy-950 ring-1 ring-gold-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_10px_24px_rgb(0_0_0/0.35)] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_0_28px_rgb(217_171_74/0.6)]';
+const ctaGlass =
+  'border-[1.5px] border-white/70 bg-navy-900/45 text-white backdrop-blur-md hover:border-white hover:shadow-[0_0_24px_rgb(230_197_120/0.35)]';
+/** Soft gold glow along the bottom edge of the glass buttons. */
+const ctaGlow =
+  'pointer-events-none absolute -bottom-0.5 left-1/2 h-[2px] w-1/2 -translate-x-1/2 bg-gradient-to-r from-transparent via-gold-300 to-transparent';
 
 /**
  * Conference banner shown at the top of every event site page, with the client-supplied ICF banner artwork as its
@@ -24,7 +36,7 @@ export function EventBanner({ conference: conf, isHome }: { conference: Conferen
   const facts = [
     { icon: CalendarDays, label: 'Dates', value: formatDateRange(conf.startDate, conf.endDate) },
     { icon: MapPin, label: 'Location', value: `${conf.city}, ${country?.name}` },
-    { icon: MonitorPlay, label: 'Format', value: conf.mode, note: conf.mode === 'Hybrid' ? 'Online + In person' : undefined },
+    { icon: Laptop, label: 'Format', value: conf.mode, note: conf.mode === 'Hybrid' ? 'Online + In person' : undefined },
   ];
 
   return (
@@ -45,38 +57,46 @@ export function EventBanner({ conference: conf, isHome }: { conference: Conferen
         </Title>
         <span className="mt-5 block h-1 w-24 rounded-full bg-gold-400" aria-hidden />
 
-        {/* Date, location and format cards (stacked below tablet width) */}
-        <dl className="mt-8 grid max-w-5xl gap-4 md:grid-cols-3">
+        {/* Date, location and format in one glass panel (stacked on phones) */}
+        <dl className="relative mt-6 flex w-fit max-w-full flex-col divide-y divide-white/20 overflow-hidden rounded-[12px] border border-white/35 bg-gradient-to-br from-globe-700/45 via-navy-800/70 to-navy-900/80 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_26px_rgb(0_0_0/0.35)] backdrop-blur-md md:flex-row md:divide-x md:divide-y-0">
+          {/* Glass reflection and gold glow along the bottom */}
+          <span className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-transparent" aria-hidden />
+          <span className="pointer-events-none absolute bottom-0 left-1/2 h-[2px] w-2/3 -translate-x-1/2 bg-gradient-to-r from-transparent via-gold-300 to-transparent" aria-hidden />
           {facts.map(({ icon: Icon, label, value, note }) => (
-            <div key={label} className="flex items-center gap-4 rounded-[var(--radius-lg)] bg-white px-5 py-4 text-navy-900 shadow-[0_10px_30px_rgb(0_0_0/0.3)] ring-1 ring-white/70 md:gap-3 md:px-4 lg:gap-4 lg:px-5">
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-globe-100 text-globe-700 lg:size-14">
-                <Icon aria-hidden className="size-6 lg:size-7" strokeWidth={1.8} />
+            <div key={label} className="relative flex items-center gap-3 px-4 py-3 md:px-5 lg:px-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full border border-white/30 bg-navy-950/50 text-gold-300 shadow-[inset_0_2px_6px_rgb(0_0_0/0.55),0_3px_8px_rgb(0_0_0/0.3)]">
+                <Icon aria-hidden className="size-5" strokeWidth={1.7} />
               </span>
-              <div>
-                <dt className="text-[0.8rem] font-bold uppercase tracking-wider text-globe-700">
+              <div className="leading-tight">
+                <dt className="text-[0.7rem] font-semibold uppercase tracking-[0.06em] text-globe-100/80">
                   {label}
                   {label !== 'Format' && <span className="sr-only"> (sample)</span>}
                 </dt>
-                <dd className="whitespace-nowrap text-[1.25rem] font-bold leading-tight md:text-[1.1rem] lg:text-[1.35rem]">{value}</dd>
-                {note && <dd className="text-[0.92rem] font-medium text-globe-700">{note}</dd>}
+                <dd className="whitespace-nowrap text-[1.15rem] font-bold text-white md:text-[1.05rem] lg:text-[1.15rem]">{value}</dd>
+                {note && <dd className="text-[0.76rem] font-medium text-globe-100/80">{note}</dd>}
               </div>
             </div>
           ))}
         </dl>
 
-        <div className="mt-6 grid max-w-5xl gap-4 md:grid-cols-3">
-          <ButtonLink to={sitePath('/paper-submission')} variant="gold" size="lg" className="w-full bg-gradient-to-b from-gold-300 to-gold-500 shadow-[0_8px_22px_rgb(0_0_0/0.3)]">
-            <FileUp aria-hidden className="size-5 shrink-0" />
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link to={sitePath('/paper-submission')} className={cn(ctaClass, ctaGold)}>
+            <FileUp aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
             Submit Abstract / Paper
-          </ButtonLink>
-          <ButtonLink to={sitePath('/registration?category=attendee#fees')} variant="onDark" size="lg" className="w-full">
-            <Users aria-hidden className="size-5 shrink-0" />
+            <CircleArrowRight aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
+          </Link>
+          <Link to={sitePath('/registration?category=attendee#fees')} className={cn(ctaClass, ctaGlass)}>
+            <Users aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
             Join as Attendee
-          </ButtonLink>
-          <ButtonLink to={sitePath('/call-for-papers')} variant="onDark" size="lg" className="w-full">
-            <FileText aria-hidden className="size-5 shrink-0" />
+            <CircleArrowRight aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
+            <span className={ctaGlow} aria-hidden />
+          </Link>
+          <Link to={sitePath('/call-for-papers')} className={cn(ctaClass, ctaGlass)}>
+            <FileText aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
             Call for Papers
-          </ButtonLink>
+            <CircleArrowRight aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
+            <span className={ctaGlow} aria-hidden />
+          </Link>
         </div>
 
         {/* ICF highlights (Organization Home page Details.docx banner pillars) */}

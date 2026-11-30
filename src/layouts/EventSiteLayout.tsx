@@ -9,7 +9,7 @@ import { ScrollManager } from '@/components/layout/ScrollManager';
 import { Container } from '@/components/ui/Container';
 import { EventBrand, EventFooter, EventMasthead, EventUtilityBar } from '@/components/event/EventChrome';
 import { EventBanner } from '@/components/event/EventBanner';
-import { SubscribeButton } from '@/components/event/SubscribeButton';
+import { FloatingActions } from '@/components/event/FloatingActions';
 import NotFoundPage from '@/pages/NotFoundPage';
 import type { Conference } from '@/types';
 
@@ -54,7 +54,8 @@ export function EventSiteLayout() {
   const base = `/event/${conference.slug}`;
   return (
     <EventSiteContext.Provider value={{ conference, base }}>
-      <div className="flex min-h-dvh flex-col">
+      {/* Bottom padding on phones keeps the footer clear of the floating action bar */}
+      <div className="flex min-h-dvh flex-col pb-[4.25rem] sm:pb-0">
         <ScrollManager />
         <Header
           nav={eventNav(base)}
@@ -68,7 +69,7 @@ export function EventSiteLayout() {
           <Outlet />
         </main>
         <EventFooter conference={conference} base={base} />
-        <SubscribeButton />
+        <FloatingActions />
       </div>
     </EventSiteContext.Provider>
   );

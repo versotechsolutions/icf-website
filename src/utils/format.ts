@@ -15,7 +15,17 @@ export function formatDateRange(start: string, end: string) {
   return `${a.d} ${MONTHS[a.m]} ${a.y} – ${b.d} ${MONTHS[b.m]} ${b.y}`;
 }
 
-export const dayOf = (iso: string) => String(parts(iso).d);
+/** "30 Oct 2026" */
+export const formatDate = (iso: string) => formatDateRange(iso, iso);
+
+/** True once the given ISO day has fully passed in the visitor's time zone. */
+export function isPastDay(iso: string) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return iso < today;
+}
+
+export const dayOf =(iso: string) => String(parts(iso).d);
 export const monthShort = (iso: string) => MONTHS[parts(iso).m];
 export const yearOf = (iso: string) => String(parts(iso).y);
 

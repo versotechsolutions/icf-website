@@ -4,6 +4,7 @@ import { CheckCircle2, CreditCard, Info } from 'lucide-react';
 import { registrationCategoriesIntro, registrationFees, registrationInfo, registrationIntro, registrationRules, registrationSteps } from '@/data/content';
 import { site } from '@/data/site';
 import { conferenceSnapshot } from '@/services/conferences';
+import { useEventSite } from '@/hooks/useEventSite';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { useForm } from '@/hooks/useForm';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -14,18 +15,36 @@ import { CheckboxField, SelectField, TextField } from '@/components/forms/Fields
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { ContactBlock } from '@/components/layout/ContactBlock';
 import { checked, email, phone, required, selectRequired, type Rule } from '@/utils/validation';
-import { formatUsd } from '@/utils/format';
+import { formatDate, formatUsd, isPastDay } from '@/utils/format';
 import { cn } from '@/utils/cn';
+import type { Conference } from '@/types';
 
 const presentingCategories = ['Author Presentation', 'Virtual Keynote Speaker Registration', 'Pre-recorded Video Submission', 'Online Presentation'];
 
 const periodLabel = { pre: 'Pre-enrolment', standard: 'Standard participation' } as const;
+type Period = keyof typeof periodLabel;
 const usd = (amount: number) => `USD ${amount.toFixed(2)}`;
 
-/** Fee table: one radio button per fee (category × period); choosing one pre-fills the registration form. */
-function FeeTable({ selected, period, onPick }: { selected: string; period: string; onPick: (c: string, p: 'pre' | 'standard') => void }) {
+/** Whether a fee period's deadline has passed for the given conference. */
+const isClosed = (conf: Conference | undefined, p: Period) => !!conf?.registrationDeadlines && isPastDay(conf.registrationDeadlines[p]);
+
+/**
+ * Fee table: one radio button per fee (category × period); choosing one pre-fills the registration form.
+ * Once a period's deadline has passed its fees are struck through and can no longer be chosen.
+ */
+function FeeTable({ conf, selected, period, onPick }: { conf?: Conference; selected: string; period: string; onPick: (c: string, p: Period) => void }) {
+  const head = (p: Period) => (
+    <th scope="col" className="px-5 py-3.5 font-semibold">
+      {periodLabel[p]}
+      {conf?.registrationDeadlines && (
+        <span className="block text-[0.85rem] font-medium text-white/75">
+          {isClosed(conf, p) ? 'Closed' : 'Until'} {formatDate(conf.registrationDeadlines[p])}
+        </span>
+      )}
+    </th>
+  );
   return (
-    <fieldset className="mt-6">
+    <fieldset className="mt-6 min-w-0">
       <legend className="sr-only">Choose your registration category and fee</legend>
       <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-rule">
         <table className="w-full min-w-[34rem] text-left">
@@ -33,29 +52,33 @@ function FeeTable({ selected, period, onPick }: { selected: string; period: stri
           <thead className="bg-navy-900 text-white">
             <tr>
               <th scope="col" className="px-5 py-3.5 font-semibold">Category</th>
-              <th scope="col" className="px-5 py-3.5 font-semibold">{periodLabel.pre}</th>
-              <th scope="col" className="px-5 py-3.5 font-semibold">{periodLabel.standard}</th>
+              {head('pre')}
+              {head('standard')}
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
             {registrationFees.map((f) => {
               const rowSel = f.category === selected;
-              const cell = (p: 'pre' | 'standard', amount: number) => (
-                <td className="border-l border-rule transition-colors has-[:checked]:bg-globe-100">
-                  <label className="flex cursor-pointer items-center gap-3 px-5 py-3.5 hover:bg-mist">
-                    <input
-                      type="radio"
-                      name="registration-fee"
-                      value={`${f.category}|${p}`}
-                      checked={rowSel && period === p}
-                      onChange={() => onPick(f.category, p)}
-                      aria-label={`${f.category}, ${periodLabel[p].toLowerCase()}: ${usd(amount)}`}
-                      className="size-[1.15rem] shrink-0 accent-globe-600"
-                    />
-                    <span className="font-semibold tabular-nums text-navy-900">{usd(amount)}</span>
-                  </label>
-                </td>
-              );
+              const cell = (p: Period, amount: number) => {
+                const closed = isClosed(conf, p);
+                return (
+                  <td className="border-l border-rule transition-colors has-[:checked]:bg-globe-100">
+                    <label className={cn('flex items-center gap-3 px-5 py-3.5', closed ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-mist')}>
+                      <input
+                        type="radio"
+                        name="registration-fee"
+                        value={`${f.category}|${p}`}
+                        checked={rowSel && period === p}
+                        disabled={closed}
+                        onChange={() => onPick(f.category, p)}
+                        aria-label={`${f.category}, ${periodLabel[p].toLowerCase()}: ${usd(amount)}${closed ? ' (closed)' : ''}`}
+                        className="size-[1.15rem] shrink-0 accent-globe-600 disabled:cursor-not-allowed"
+                      />
+                      <span className={cn('font-semibold tabular-nums', closed ? 'text-muted line-through' : 'text-navy-900')}>{usd(amount)}</span>
+                    </label>
+                  </td>
+                );
+              };
               return (
                 <tr key={f.category} className={cn(rowSel && 'bg-globe-100/40')}>
                   <th scope="row" className="px-5 py-3.5 font-semibold text-navy-900">
@@ -80,11 +103,15 @@ export default function RegistrationPage() {
   // "Join as Attendee" on the event banner links here with ?category=attendee to preselect the Listener / Attendee fee.
   const [params] = useSearchParams();
   const startCategory = params.get('category') === 'attendee' ? 'Listener / Attendee' : '';
+  // On an event site the conference is already known, so its fee deadlines apply straight away.
+  const eventConf = useEventSite()?.conference;
+  const findConf = (slug: string) => conferences.find((c) => c.slug === slug);
 
+  const periodOpen: Rule = (v, all) => (isClosed(findConf(all.conference), v as Period) ? 'This fee period has closed for the chosen conference.' : null);
   const paperRequired: Rule = (v, all) => (presentingCategories.includes(all.category) && !v.trim() ? 'Enter the title of the paper you will present.' : null);
 
   const form = useForm(
-    { fullName: '', email: '', phoneCode: '+91', phone: '', country: '', institution: '', conference: '', category: startCategory, period: 'pre', paperTitle: '', coAuthors: '0', consent: 'false' },
+    { fullName: '', email: '', phoneCode: '+91', phone: '', country: '', institution: '', conference: eventConf?.slug ?? '', category: startCategory, period: isClosed(eventConf, 'pre') ? 'standard' : 'pre', paperTitle: '', coAuthors: '0', consent: 'false' },
     {
       fullName: [required('your full name')],
       email: [required('your email address'), email],
@@ -94,7 +121,7 @@ export default function RegistrationPage() {
       institution: [required('your organisation or institution')],
       conference: [selectRequired('a conference')],
       category: [selectRequired('a registration category')],
-      period: [],
+      period: [periodOpen],
       paperTitle: [paperRequired],
       coAuthors: [],
       consent: [checked('Confirm that you have read the registration notes to continue.')],
@@ -103,11 +130,11 @@ export default function RegistrationPage() {
 
   const fee = registrationFees.find((f) => f.category === form.values.category);
   const amount = fee ? (form.values.period === 'pre' ? fee.preEnrolment : fee.standard) : null;
-  const pick = (c: string, p: 'pre' | 'standard') => {
+  const pick = (c: string, p: Period) => {
     form.set('category', c);
     form.set('period', p);
   };
-  const selectedConf = conferences.find((c) => c.slug === form.values.conference);
+  const selectedConf = findConf(form.values.conference);
 
   return (
     <>
@@ -142,7 +169,10 @@ export default function RegistrationPage() {
           </h2>
           <span className="rule-gold mt-4" aria-hidden />
           <p className="mt-6 max-w-[66ch] leading-relaxed text-ink/90">{registrationCategoriesIntro}</p>
-          <FeeTable selected={form.values.category} period={form.values.period} onPick={pick} />
+          <FeeTable conf={selectedConf} selected={form.values.category} period={form.values.period} onPick={pick} />
+          {isClosed(selectedConf, 'pre') && isClosed(selectedConf, 'standard') && (
+            <p className="mt-3 font-semibold text-danger">Registration for {selectedConf?.acronym} has closed.</p>
+          )}
           <p className="mt-3 flex items-center gap-2 text-sm text-muted">
             <Info aria-hidden className="size-4" /> Choose a fee to pre-fill the registration form below.
           </p>
@@ -220,8 +250,8 @@ export default function RegistrationPage() {
                     label="Fee period"
                     required
                     options={[
-                      { value: 'pre', label: 'Pre-enrolment' },
-                      { value: 'standard', label: 'Standard participation' },
+                      { value: 'pre', label: `Pre-enrolment${isClosed(selectedConf, 'pre') ? ' (closed)' : ''}` },
+                      { value: 'standard', label: `Standard participation${isClosed(selectedConf, 'standard') ? ' (closed)' : ''}` },
                     ]}
                     {...form.field('period')}
                   />
