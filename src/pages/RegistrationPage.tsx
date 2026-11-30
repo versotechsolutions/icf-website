@@ -10,6 +10,7 @@ import { useForm } from '@/hooks/useForm';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EventInfoLayout } from '@/layouts/EventInfoLayout';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/Notice';
 import { CheckboxField, SelectField, TextField } from '@/components/forms/Fields';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
@@ -100,6 +101,7 @@ export default function RegistrationPage() {
   usePageMeta('Registration', 'Register for an International Conference Forum (ICF) conference: categories, fees in USD and registration steps.');
   const conferences = conferenceSnapshot.upcoming();
   const [done, setDone] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   // "Join as Attendee" on the event banner links here with ?category=attendee to preselect the Listener / Attendee fee.
   const [params] = useSearchParams();
   const startCategory = params.get('category') === 'attendee' ? 'Listener / Attendee' : '';
@@ -135,6 +137,149 @@ export default function RegistrationPage() {
     form.set('period', p);
   };
   const selectedConf = findConf(form.values.conference);
+
+  const formBody = (
+    <>
+      {/* The event popup goes straight to the form; the main site's page form keeps the demonstration notice. */}
+      {!eventConf && (
+        <Notice tone="sample" className="mt-6">
+          Frontend demonstration. Details entered here are validated in the browser only; nothing is submitted, stored or charged.
+        </Notice>
+      )}
+
+      {done ? (
+        <div role="status" className={cn(!eventConf && 'mt-8', 'rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8')}>
+          <CheckCircle2 aria-hidden className="size-9 text-success" />
+          <h3 className="mt-4 text-h3">Registration details checked</h3>
+          <p className="mt-2 max-w-[60ch] text-ink/85">
+            In the live site, {form.values.fullName} would now continue to payment for {form.values.category} ({amount !== null && formatUsd(amount)}) and receive a confirmation at {form.values.email}.
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-6"
+            onClick={() => {
+              form.reset();
+              setDone(false);
+            }}
+          >
+            Start a new registration
+          </Button>
+        </div>
+      ) : (
+        <form noValidate onSubmit={form.handleSubmit(() => setDone(true))} className={cn(!eventConf && 'mt-8', 'grid gap-10 xl:grid-cols-[minmax(0,1fr)_17rem]')}>
+          <div className="space-y-10">
+            {form.submitted && form.errorCount > 0 && (
+              <div role="alert" className="rounded-[var(--radius-md)] border border-danger/40 bg-danger/5 px-4 py-3 text-[0.95rem] text-danger">
+                {form.errorCount === 1 ? 'One field needs attention.' : `${form.errorCount} fields need attention.`} Check the highlighted fields below.
+              </div>
+            )}
+            <fieldset className="grid gap-5 sm:grid-cols-2">
+              <legend className="mb-4 font-serif text-xl font-semibold text-navy-900">Personal details</legend>
+              <TextField label="Full name" required autoComplete="name" className="sm:col-span-2" {...form.field('fullName')} />
+              <TextField label="Email address" required type="email" autoComplete="email" {...form.field('email')} />
+              <div className="grid grid-cols-[6.5rem_1fr] gap-2">
+                <TextField label="Code" required autoComplete="tel-country-code" {...form.field('phoneCode')} />
+                <TextField label="Phone number" required type="tel" autoComplete="tel-national" {...form.field('phone')} />
+              </div>
+              <CountryCombobox
+                id="f-country"
+                label="Country"
+                required
+                valueKey="name"
+                value={form.values.country}
+                onChange={(v) => form.set('country', v)}
+                onBlur={form.field('country').onBlur}
+                error={form.errors.country}
+                placeholder="Search countries"
+              />
+              <TextField label="Organisation / institution" required autoComplete="organization" {...form.field('institution')} />
+            </fieldset>
+
+            <fieldset className="grid gap-5 sm:grid-cols-2">
+              <legend className="mb-4 font-serif text-xl font-semibold text-navy-900">Conference details</legend>
+              <SelectField
+                label="Conference"
+                required
+                className="sm:col-span-2"
+                placeholder="Choose a conference"
+                options={conferences.map((c) => ({ value: c.slug, label: `${c.acronym}: ${c.title} (sample)` }))}
+                {...form.field('conference')}
+              />
+              <SelectField label="Registration category" required placeholder="Choose a category" options={registrationFees.map((f) => f.category)} {...form.field('category')} />
+              <SelectField
+                label="Fee period"
+                required
+                options={[
+                  { value: 'pre', label: `Pre-enrolment${isClosed(selectedConf, 'pre') ? ' (closed)' : ''}` },
+                  { value: 'standard', label: `Standard participation${isClosed(selectedConf, 'standard') ? ' (closed)' : ''}` },
+                ]}
+                {...form.field('period')}
+              />
+              {presentingCategories.includes(form.values.category) && (
+                <>
+                  <TextField label="Paper title" required className="sm:col-span-2" {...form.field('paperTitle')} />
+                  <SelectField
+                    label="Number of co-authors"
+                    hint="A maximum of five authors/co-authors are allowed per paper."
+                    options={['0', '1', '2', '3', '4']}
+                    {...form.field('coAuthors')}
+                  />
+                </>
+              )}
+            </fieldset>
+
+            <CheckboxField
+              id="f-consent"
+              name="consent"
+              checked={form.values.consent === 'true'}
+              onChange={form.field('consent').onChange}
+              onBlur={form.field('consent').onBlur}
+              error={form.errors.consent}
+              label="I have read the important notes, including the registration deadlines and payment proof requirements."
+            />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" size="lg">
+                Continue to payment
+              </Button>
+            </div>
+          </div>
+
+          {/* Live summary */}
+          <aside aria-label="Registration summary" className={cn('self-start rounded-[var(--radius-lg)] border border-rule bg-mist p-5', !eventConf && 'xl:sticky xl:top-28')}>
+            <h3 className="font-serif text-lg font-semibold">Summary</h3>
+            <dl className="mt-4 space-y-3 text-[0.95rem]">
+              <div>
+                <dt className="text-sm text-muted">Conference</dt>
+                <dd className="font-semibold text-navy-900">{selectedConf ? selectedConf.acronym : 'Not chosen'}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Category</dt>
+                <dd className="font-semibold text-navy-900">{form.values.category || 'Not chosen'}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Fee period</dt>
+                <dd className="font-semibold text-navy-900">{form.values.period === 'pre' ? 'Pre-enrolment' : 'Standard participation'}</dd>
+              </div>
+            </dl>
+            <div className="mt-5 border-t border-rule pt-4">
+              <p className="text-sm text-muted">Registration fee</p>
+              <p className="font-serif text-3xl font-semibold text-navy-900 tabular-nums">{amount !== null ? formatUsd(amount) : '—'}</p>
+            </div>
+            {/* The event popup is itself opened from "Make payment", so it does not repeat the button. */}
+            {!eventConf && (
+              <Button type="button" variant="gold" className="mt-5 w-full" disabled aria-describedby="pay-note">
+                <CreditCard aria-hidden className="size-4" />
+                Make payment
+              </Button>
+            )}
+            <p id="pay-note" className="mt-2 text-left text-xs text-muted">
+              Online payment is connected in a later phase.
+            </p>
+          </aside>
+        </form>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -173,149 +318,37 @@ export default function RegistrationPage() {
           {isClosed(selectedConf, 'pre') && isClosed(selectedConf, 'standard') && (
             <p className="mt-3 font-semibold text-danger">Registration for {selectedConf?.acronym} has closed.</p>
           )}
-          <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-            <Info aria-hidden className="size-4" /> Choose a fee to pre-fill the registration form below.
-          </p>
-        </section>
-
-        <section id="register-form" aria-labelledby="form-h" className="mt-16 scroll-mt-28">
-          <h2 id="form-h" className="text-h2">
-            Registration form
-          </h2>
-          <span className="rule-gold mt-4" aria-hidden />
-          <Notice tone="sample" className="mt-6">
-            Frontend demonstration. Details entered here are validated in the browser only; nothing is submitted, stored or charged.
-          </Notice>
-
-          {done ? (
-            <div role="status" className="mt-8 rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8">
-              <CheckCircle2 aria-hidden className="size-9 text-success" />
-              <h3 className="mt-4 text-h3">Registration details checked</h3>
-              <p className="mt-2 max-w-[60ch] text-ink/85">
-                In the live site, {form.values.fullName} would now continue to payment for {form.values.category} ({amount !== null && formatUsd(amount)}) and receive a confirmation at {form.values.email}.
-              </p>
-              <Button
-                variant="secondary"
-                className="mt-6"
-                onClick={() => {
-                  form.reset();
-                  setDone(false);
-                }}
-              >
-                Start a new registration
+          {eventConf ? (
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Button variant="gold" size="lg" onClick={() => setFormOpen(true)} disabled={isClosed(eventConf, 'pre') && isClosed(eventConf, 'standard')}>
+                <CreditCard aria-hidden className="size-5" />
+                Make payment
               </Button>
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <Info aria-hidden className="size-4" /> Choose a fee, then select Make payment to fill in your registration details.
+              </p>
             </div>
           ) : (
-            <form noValidate onSubmit={form.handleSubmit(() => setDone(true))} className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_17rem]">
-              <div className="space-y-10">
-                {form.submitted && form.errorCount > 0 && (
-                  <div role="alert" className="rounded-[var(--radius-md)] border border-danger/40 bg-danger/5 px-4 py-3 text-[0.95rem] text-danger">
-                    {form.errorCount === 1 ? 'One field needs attention.' : `${form.errorCount} fields need attention.`} Check the highlighted fields below.
-                  </div>
-                )}
-                <fieldset className="grid gap-5 sm:grid-cols-2">
-                  <legend className="mb-4 font-serif text-xl font-semibold text-navy-900">Personal details</legend>
-                  <TextField label="Full name" required autoComplete="name" className="sm:col-span-2" {...form.field('fullName')} />
-                  <TextField label="Email address" required type="email" autoComplete="email" {...form.field('email')} />
-                  <div className="grid grid-cols-[6.5rem_1fr] gap-2">
-                    <TextField label="Code" required autoComplete="tel-country-code" {...form.field('phoneCode')} />
-                    <TextField label="Phone number" required type="tel" autoComplete="tel-national" {...form.field('phone')} />
-                  </div>
-                  <CountryCombobox
-                    id="f-country"
-                    label="Country"
-                    required
-                    valueKey="name"
-                    value={form.values.country}
-                    onChange={(v) => form.set('country', v)}
-                    onBlur={form.field('country').onBlur}
-                    error={form.errors.country}
-                    placeholder="Search countries"
-                  />
-                  <TextField label="Organisation / institution" required autoComplete="organization" {...form.field('institution')} />
-                </fieldset>
-
-                <fieldset className="grid gap-5 sm:grid-cols-2">
-                  <legend className="mb-4 font-serif text-xl font-semibold text-navy-900">Conference details</legend>
-                  <SelectField
-                    label="Conference"
-                    required
-                    className="sm:col-span-2"
-                    placeholder="Choose a conference"
-                    options={conferences.map((c) => ({ value: c.slug, label: `${c.acronym}: ${c.title} (sample)` }))}
-                    {...form.field('conference')}
-                  />
-                  <SelectField label="Registration category" required placeholder="Choose a category" options={registrationFees.map((f) => f.category)} {...form.field('category')} />
-                  <SelectField
-                    label="Fee period"
-                    required
-                    options={[
-                      { value: 'pre', label: `Pre-enrolment${isClosed(selectedConf, 'pre') ? ' (closed)' : ''}` },
-                      { value: 'standard', label: `Standard participation${isClosed(selectedConf, 'standard') ? ' (closed)' : ''}` },
-                    ]}
-                    {...form.field('period')}
-                  />
-                  {presentingCategories.includes(form.values.category) && (
-                    <>
-                      <TextField label="Paper title" required className="sm:col-span-2" {...form.field('paperTitle')} />
-                      <SelectField
-                        label="Number of co-authors"
-                        hint="A maximum of five authors/co-authors are allowed per paper."
-                        options={['0', '1', '2', '3', '4']}
-                        {...form.field('coAuthors')}
-                      />
-                    </>
-                  )}
-                </fieldset>
-
-                <CheckboxField
-                  id="f-consent"
-                  name="consent"
-                  checked={form.values.consent === 'true'}
-                  onChange={form.field('consent').onChange}
-                  onBlur={form.field('consent').onBlur}
-                  error={form.errors.consent}
-                  label="I have read the important notes below, including the registration deadlines and payment proof requirements."
-                />
-                <div className="flex flex-wrap gap-3">
-                  <Button type="submit" size="lg">
-                    Continue to payment
-                  </Button>
-                </div>
-              </div>
-
-              {/* Live summary */}
-              <aside aria-label="Registration summary" className="self-start rounded-[var(--radius-lg)] border border-rule bg-mist p-5 xl:sticky xl:top-28">
-                <h3 className="font-serif text-lg font-semibold">Summary</h3>
-                <dl className="mt-4 space-y-3 text-[0.95rem]">
-                  <div>
-                    <dt className="text-sm text-muted">Conference</dt>
-                    <dd className="font-semibold text-navy-900">{selectedConf ? selectedConf.acronym : 'Not chosen'}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted">Category</dt>
-                    <dd className="font-semibold text-navy-900">{form.values.category || 'Not chosen'}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted">Fee period</dt>
-                    <dd className="font-semibold text-navy-900">{form.values.period === 'pre' ? 'Pre-enrolment' : 'Standard participation'}</dd>
-                  </div>
-                </dl>
-                <div className="mt-5 border-t border-rule pt-4">
-                  <p className="text-sm text-muted">Registration fee</p>
-                  <p className="font-serif text-3xl font-semibold text-navy-900 tabular-nums">{amount !== null ? formatUsd(amount) : '—'}</p>
-                </div>
-                <Button type="button" variant="gold" className="mt-5 w-full" disabled aria-describedby="pay-note">
-                  <CreditCard aria-hidden className="size-4" />
-                  Make payment
-                </Button>
-                <p id="pay-note" className="mt-2 text-xs text-muted">
-                  Online payment is connected in a later phase.
-                </p>
-              </aside>
-            </form>
+            <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+              <Info aria-hidden className="size-4" /> Choose a fee to pre-fill the registration form below.
+            </p>
           )}
         </section>
+
+        {/* On an event site the form opens in a popup from "Make payment"; the main site shows it on the page. */}
+        {eventConf ? (
+          <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Registration form" size="lg">
+            {formBody}
+          </Modal>
+        ) : (
+          <section id="register-form" aria-labelledby="form-h" className="mt-16 scroll-mt-28">
+            <h2 id="form-h" className="text-h2">
+              Registration form
+            </h2>
+            <span className="rule-gold mt-4" aria-hidden />
+            {formBody}
+          </section>
+        )}
 
         <section aria-labelledby="notes-h" className="mt-16">
           <h2 id="notes-h" className="text-h2">
@@ -343,7 +376,7 @@ export default function RegistrationPage() {
           </ul>
         </section>
 
-        <ContactBlock className="mt-16" intro="For more information about our committees or if you have any inquiries, feel free to reach out." />
+        <ContactBlock className="mt-16" showWebsite={false} intro="For more information about our committees or if you have any inquiries, feel free to reach out." />
       </EventInfoLayout>
     </>
   );

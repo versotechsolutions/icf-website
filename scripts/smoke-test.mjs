@@ -142,6 +142,21 @@ await test('Fee periods past their deadline are struck through and cannot be cho
   assert(cells.every((c) => c.closed === c.struck), 'closed fees must be struck through and disabled');
 });
 
+await test('Event registration: Make payment opens the registration form in a popup', async () => {
+  // A conference far enough away that its fee periods are still open.
+  await go('/event/icftdf-27/registration');
+  assert(!(await page.$('#register-form')), 'registration form should not be shown on the event page');
+  assert(!(await page.$eval('#contact-block', (h) => h.closest('section').textContent)).includes('Website'), 'contact block shows the website');
+  await page.click('input[type=radio][aria-label^="Online Listener, standard"]');
+  const [btn] = await page.$$('xpath/.//button[normalize-space(.)="Make payment"]');
+  await btn.click();
+  await page.waitForSelector('dialog[open] #f-category');
+  assert((await page.$eval('#f-category', (s) => s.value)) === 'Online Listener', 'category not carried into the popup');
+  assert((await page.$eval('#f-conference', (s) => s.value)) === 'icftdf-27', 'conference not preselected');
+  await page.click('dialog[open] form button[type=submit]');
+  await page.waitForSelector('dialog[open] #f-fullName-error');
+});
+
 await test('Event Subscribe popup validates and captures the event link', async () => {
   await go('/event/icicgb-26');
   const [btn] = await page.$$('xpath/.//button[normalize-space(.)="Subscribe"]');
