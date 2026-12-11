@@ -9,7 +9,7 @@ import { useToast } from '../components/Toast';
 const filters = ['All', 'Successful', 'Pending', 'Failed', 'Refunded'] as const;
 const regions = ['All regions', 'Indian', 'International'] as const;
 
-/** Payment status tracking. Payment gateway integration and verification logic are Phase 2. */
+/** Payment status tracking. Payments are bank transfers that an admin marks as received. */
 export default function PaymentsPage() {
   const toast = useToast();
   const [rows, setRows] = useState<AdminPayment[]>(adminPayments);
@@ -66,7 +66,7 @@ export default function PaymentsPage() {
                       variant="secondary"
                       onClick={() => {
                         setRows((r) => r.map((x) => (x.txn === p.txn ? { ...x, status: 'Successful' } : x)));
-                        toast(`${p.txn} marked as received (demo only).`);
+                        toast(`${p.txn} marked as received for this session (not saved yet).`);
                       }}
                     >
                       Mark received
@@ -80,7 +80,7 @@ export default function PaymentsPage() {
           </tbody>
         </Table>
       </Panel>
-      <p className="mt-3 text-sm text-muted">{list.length} transactions (sample data). Payment verification against a gateway is part of a later phase.</p>
+      <p className="mt-3 text-sm text-muted">{list.length} transactions</p>
     </>
   );
 }

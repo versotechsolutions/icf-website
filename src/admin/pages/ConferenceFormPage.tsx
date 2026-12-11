@@ -93,20 +93,19 @@ export default function ConferenceFormPage() {
       mode: v.mode as ConferenceMode,
       status: v.status as ConferenceStatus,
       featured: v.featured === 'true',
-      isSample: true,
       addedInSession: existing ? existing.addedInSession : true,
       details: { ...v },
     };
     if (existing) updateConference(existing.id, record);
     else addConferences([record]);
-    toast(`${record.acronym} ${existing ? 'updated' : 'created'} in this demo session (not saved permanently).`);
+    toast(`${record.acronym} ${existing ? 'updated' : 'created'} for this session (not saved yet).`);
     navigate('/admin/conferences');
   };
 
   if (id && !existing) {
     return (
       <>
-        <AdminPageHeader title="Conference not found" intro="This conference is not in the current list. It may have been deleted in this demo session." />
+        <AdminPageHeader title="Conference not found" intro="This conference is not in the current list. It may have been deleted in this session." />
         <Link to="/admin/conferences" className="inline-flex items-center gap-1.5 font-semibold text-globe-700 hover:underline">
           <ArrowLeft aria-hidden className="size-4" /> Back to conferences
         </Link>

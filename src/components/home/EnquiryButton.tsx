@@ -3,12 +3,13 @@ import { CheckCircle2, MessageSquare, Send } from 'lucide-react';
 import { useForm } from '@/hooks/useForm';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { TextAreaField, TextField } from '@/components/forms/Fields';
 import { email, maxLength, minLength, phone, required } from '@/utils/validation';
 
 /**
  * Small floating "Enquiry" button (home page) that opens a quick enquiry popup.
- * Frontend demo: the form validates in the browser and shows a thank-you; nothing is sent yet.
+ * The form is not connected to the API yet, so the visitor is asked to email the enquiry.
  */
 export function EnquiryButton() {
   const [open, setOpen] = useState(false);
@@ -47,9 +48,8 @@ export function EnquiryButton() {
           <div role="status">
             <CheckCircle2 aria-hidden className="size-9 text-success" />
             <p className="mt-3 text-ink/85">
-              Thank you, {form.values.enqName}. We have received your enquiry and will get back to you at {form.values.enqEmail}.
+              Thank you, {form.values.enqName}. To send your enquiry, please email it to <SupportEmail />.
             </p>
-            <p className="mt-3 text-sm text-muted">Frontend demonstration: enquiries are not sent or stored yet.</p>
             <div className="mt-5 flex justify-end border-t border-rule pt-4">
               <Button onClick={close}>Close</Button>
             </div>

@@ -29,9 +29,9 @@ export default function ReportsPage() {
   });
 
   const reports = [
-    { name: 'Registrations report', desc: 'All registrations with participant and category details', run: () => downloadCsv('icf-registrations-report-sample.csv', regs.map((r) => ({ Reference: r.ref, Name: r.name, Conference: acronym(r.conferenceSlug), Category: r.category, Status: r.status, Date: r.date }))) },
-    { name: 'Payment status report', desc: 'Transactions with registration references and status', run: () => downloadCsv('icf-payments-report-sample.csv', pays.map((p) => ({ Transaction: p.txn, Registration: p.regRef, Name: p.name, Method: p.method, AmountUSD: p.amount, Status: p.status, Date: p.date }))) },
-    { name: 'Conference summary', desc: 'Registration counts per conference', run: () => downloadCsv('icf-conference-summary-sample.csv', conferenceRows.map((c) => ({ Conference: acronym(c.slug), Total: c.total, Confirmed: c.confirmed, AwaitingPayment: c.awaiting, Cancelled: c.cancelled }))) },
+    { name: 'Registrations report', desc: 'All registrations with participant and category details', run: () => downloadCsv('icf-registrations-report.csv', regs.map((r) => ({ Reference: r.ref, Name: r.name, Conference: acronym(r.conferenceSlug), Category: r.category, Status: r.status, Date: r.date }))) },
+    { name: 'Payment status report', desc: 'Transactions with registration references and status', run: () => downloadCsv('icf-payments-report.csv', pays.map((p) => ({ Transaction: p.txn, Registration: p.regRef, Name: p.name, Method: p.method, AmountUSD: p.amount, Status: p.status, Date: p.date }))) },
+    { name: 'Conference summary', desc: 'Registration counts per conference', run: () => downloadCsv('icf-conference-summary.csv', conferenceRows.map((c) => ({ Conference: acronym(c.slug), Total: c.total, Confirmed: c.confirmed, AwaitingPayment: c.awaiting, Cancelled: c.cancelled }))) },
   ];
 
   return (
@@ -48,7 +48,7 @@ export default function ReportsPage() {
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <Panel title="Registrations by category">
-          <BarList data={byCategory} valueLabel="Registrations" title={`${conf ? `${acronym(conf)}, by` : 'By'} registration category (sample data)`} />
+          <BarList data={byCategory} valueLabel="Registrations" title={`${conf ? `${acronym(conf)}, by` : 'By'} registration category`} />
         </Panel>
         <Panel title="Download reports" bodyClass="p-0">
           <ul className="divide-y divide-rule">
@@ -59,7 +59,7 @@ export default function ReportsPage() {
                   <p className="font-semibold text-navy-900">{r.name}</p>
                   <p className="text-sm text-muted">{r.desc}</p>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => { r.run(); toast(`${r.name} downloaded (sample data).`); }}>
+                <Button size="sm" variant="secondary" onClick={() => { r.run(); toast(`${r.name} downloaded.`); }}>
                   <Download aria-hidden className="size-4" /> CSV
                 </Button>
               </li>

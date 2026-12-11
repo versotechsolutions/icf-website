@@ -8,7 +8,7 @@ import { useForm } from '@/hooks/useForm';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Notice';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/forms/Fields';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { checked, email, maxLength, minLength, phone, required, selectRequired } from '@/utils/validation';
@@ -58,16 +58,13 @@ export default function ContactPage() {
             Send an enquiry
           </h2>
           <p className="mt-3 max-w-[60ch] text-muted">{contactIntro[1]} Fields marked * are required.</p>
-          <Notice tone="sample" className="mt-6">
-            Frontend demonstration: the form validates in the browser but does not send or store enquiries yet.
-          </Notice>
 
           {sent ? (
             <div role="status" className="mt-8 rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8">
               <CheckCircle2 aria-hidden className="size-9 text-success" />
               <h3 className="mt-4 text-h3">Enquiry ready to send</h3>
               <p className="mt-2 text-ink/85">
-                Thank you, {form.values.fullName}. In the live site your {form.values.enquiryType.toLowerCase()} enquiry will be sent to the ICF team, and a confirmation emailed to {form.values.email}.
+                Thank you, {form.values.fullName}. To send your {form.values.enquiryType.toLowerCase()} enquiry, please email it to <SupportEmail />.
               </p>
               <Button
                 variant="secondary"

@@ -106,7 +106,7 @@ export default function ConferencesPage() {
         </Table>
       </Panel>
       <p className="mt-3 text-sm text-muted">
-        Showing {list.length} of {rows.length} conferences (sample data).
+        Showing {list.length} of {rows.length} conferences.
       </p>
 
       <Modal open={!!confirm} onClose={() => setConfirm(null)} title="Delete conference?">
@@ -121,7 +121,7 @@ export default function ConferencesPage() {
             className="!bg-danger hover:!bg-danger/90"
             onClick={() => {
               removeConference(confirm!.id);
-              toast(`${confirm!.acronym} deleted from this demo session.`);
+              toast(`${confirm!.acronym} deleted for this session (not saved yet).`);
               setConfirm(null);
             }}
           >

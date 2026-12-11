@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarCheck2, CalendarRange, CreditCard, FileClock, Users } from 'lucide-react';
+import { CalendarCheck2, CalendarRange, CreditCard, Users } from 'lucide-react';
 import { sampleConferences } from '@/data/conferences.sample';
 import { adminPayments, adminRegistrations } from '@/data/admin.sample';
 import { countryByCode } from '@/data/countries';
@@ -35,7 +35,7 @@ export default function DashboardPage() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Panel title="Registrations per month">
-          <AreaChart data={perMonth} valueLabel="Registrations" title="New registrations by month, May to October 2026 (sample data)" />
+          <AreaChart data={perMonth} valueLabel="Registrations" title="New registrations by month, May to October 2026" />
         </Panel>
         <Panel title="Next conferences" action={<Link to="/admin/conferences" className="text-sm font-semibold text-globe-700 hover:underline">All conferences</Link>} bodyClass="p-0">
           <ul className="divide-y divide-rule">
@@ -85,9 +85,6 @@ export default function DashboardPage() {
           </tbody>
         </Table>
       </Panel>
-      <p className="mt-6 flex items-center gap-2 text-sm text-muted">
-        <FileClock aria-hidden className="size-4" /> All figures are development sample data.
-      </p>
     </>
   );
 }

@@ -1,4 +1,4 @@
-// End-to-end smoke test of frontend interactions (no backend involved).
+// End-to-end smoke test of the website. The API must be running (npm run dev in server/), with the sample conferences loaded.
 // Usage: node scripts/smoke-test.mjs [baseUrl]   (run `npm run build && npm run preview` first)
 import puppeteer from 'puppeteer-core';
 import * as XLSX from 'xlsx';
@@ -155,6 +155,15 @@ await test('Event registration: Make payment opens the registration form in a po
   assert((await page.$eval('#f-conference', (s) => s.value)) === 'icftdf-27', 'conference not preselected');
   await page.click('dialog[open] form button[type=submit]');
   await page.waitForSelector('dialog[open] #f-fullName-error');
+});
+
+await test('No sample or demonstration wording on the website', async () => {
+  const paths = ['/', '/conferences', '/topics', '/registration', '/contact', '/event/icicgb-26', '/event/icetel-27/venue', '/event/icicgb-26/paper-submission', '/admin/login', '/admin', '/admin/payments'];
+  for (const p of paths) {
+    await go(p);
+    const found = (await page.$eval('body', (b) => b.innerText)).match(/sample data|sample(?! (abstract|full paper) template)|demo|live site/i);
+    assert(!found, `"${found?.[0]}" shown on ${p}`);
+  }
 });
 
 await test('Event Subscribe popup validates and captures the event link', async () => {

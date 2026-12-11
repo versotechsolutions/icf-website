@@ -57,7 +57,7 @@ export default function ContentPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SegmentedFilter label="Page section" options={sections} value={section} onChange={setSection} />
         {conf.addedInSession ? (
-          <span className="text-sm text-muted">No public page yet (added in this demo session)</span>
+          <span className="text-sm text-muted">No public page yet (added in this session)</span>
         ) : (
           <a href={`/event/${conf.slug}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-globe-700 hover:underline">View public page</a>
         )}
@@ -106,7 +106,7 @@ export default function ContentPage() {
                 <span className="font-semibold text-navy-900">Upload photographs</span>
                 <span>JPG or PNG. Add alt text for each image after upload.</span>
               </label>
-              <input id="g-up" type="file" multiple accept="image/jpeg,image/png" className="sr-only" onChange={(e) => toast(`${e.target.files?.length ?? 0} file(s) selected. Uploading is connected in a later phase.`)} />
+              <input id="g-up" type="file" multiple accept="image/jpeg,image/png" className="sr-only" onChange={(e) => toast(`${e.target.files?.length ?? 0} file(s) selected. Uploading is not available yet.`)} />
               <p className="mt-4 text-sm text-muted">No photographs uploaded for {conf.acronym} yet.</p>
             </div>
           )}
@@ -131,8 +131,7 @@ export default function ContentPage() {
               <option>Published</option>
             </select>
           </Field>
-          <p className="mt-3 text-sm text-muted">Last edited by ICF Administrator (sample).</p>
-          <Button className="mt-5 w-full" onClick={() => toast(`${section} for ${conf.acronym} saved in this demo session.`)}>Save changes</Button>
+          <Button className="mt-5 w-full" onClick={() => toast(`${section} for ${conf.acronym} updated for this session (not saved yet).`)}>Save changes</Button>
         </Panel>
       </div>
     </>

@@ -3,7 +3,7 @@ import { sampleConferences } from '@/data/conferences.sample';
 import type { Conference } from '@/types';
 
 /**
- * Conference record as held by the admin demo. `details` keeps the form-only fields
+ * Conference record as held by the admin area. `details` keeps the form-only fields
  * (venue, description, deadlines…) that the public Conference type does not carry.
  * `addedInSession` marks records created or imported in this browser session: they have
  * no public page, because nothing is saved.
@@ -23,7 +23,7 @@ type AdminData = {
 const AdminDataContext = createContext<AdminData | null>(null);
 
 /**
- * Shared demo state for the admin area, so that a conference added, imported, edited or
+ * Shared state for the admin area, so that a conference added, imported, edited or
  * deleted on one page shows on the others. Lives in memory only and resets on reload.
  */
 export function AdminDataProvider({ children }: { children: ReactNode }) {

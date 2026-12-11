@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { topics } from '@/data/topics';
-import { conferenceSnapshot } from '@/services/conferences';
+import { getConferenceFacets } from '@/services/conferences';
+import { useLoad } from '@/hooks/useLoad';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Container } from '@/components/ui/Container';
@@ -15,7 +16,8 @@ export default function TopicsPage() {
   usePageMeta('Browse by topic', 'Browse ICF conferences across ten subject areas, from Business and Economics to Social Sciences and Humanities.');
   const [active, setActive] = useState(topics[0].slug);
   const topic = topics.find((t) => t.slug === active)!;
-  const count = conferenceSnapshot.countByTopic(topic.slug);
+  const { data: facets } = useLoad(getConferenceFacets);
+  const count = facets && (facets.topics[topic.slug] ?? 0);
 
   return (
     <>
@@ -58,7 +60,8 @@ export default function TopicsPage() {
                     {topic.name}
                   </h2>
                   <p className="text-muted">
-                    {topic.subtopics.length} research themes, {count} upcoming {count === 1 ? 'conference' : 'conferences'} (sample data)
+                    {topic.subtopics.length} research themes
+                    {count !== undefined && `, ${count} upcoming ${count === 1 ? 'conference' : 'conferences'}`}
                   </p>
                 </div>
               </div>

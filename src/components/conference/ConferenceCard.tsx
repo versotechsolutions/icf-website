@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { countryByCode } from '@/data/countries';
-import { SampleTag } from '@/components/ui/Notice';
 import { dayOf, formatDateRange, monthShort, yearOf } from '@/utils/format';
 import { cn } from '@/utils/cn';
 import type { Conference } from '@/types';
@@ -48,7 +47,6 @@ export function ConferenceCard({ c, tone = 'mist' }: { c: Conference; tone?: 'mi
             {c.city}, {country?.name}
           </span>
         </p>
-        {c.isSample && <SampleTag className="mt-2 self-start" />}
       </div>
     </article>
   );

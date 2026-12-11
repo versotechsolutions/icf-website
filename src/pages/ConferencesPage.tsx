@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarX2, Loader2, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarX2, SlidersHorizontal, X } from 'lucide-react';
 import { countryBySlug, popularCountryCodes, countryByCode } from '@/data/countries';
 import { topics, topicBySlug } from '@/data/topics';
-import { conferenceSnapshot, listConferences } from '@/services/conferences';
+import { getConferenceFacets, listConferences } from '@/services/conferences';
+import { useLoad } from '@/hooks/useLoad';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Container } from '@/components/ui/Container';
@@ -11,6 +12,8 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Button } from '@/components/ui/Button';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { ConferenceCard } from '@/components/conference/ConferenceCard';
+import { ConferenceCardsLoading } from '@/components/conference/ConferenceCardsLoading';
+import { LoadError } from '@/components/ui/LoadError';
 import { BounceInUp } from '@/components/ui/BounceInUp';
 import { formatMonthKey } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -21,28 +24,6 @@ const PAGE_SIZE = 9;
 /** "November | 2026" label for a YYYY-MM month key. */
 const monthTabLabel = (key: string) => formatMonthKey(key).replace(/ (\d{4})$/, ' | $1');
 
-function Loading() {
-  return (
-    <div aria-hidden>
-      <div className="flex justify-center pb-6 pt-2">
-        <Loader2 className="size-8 animate-spin text-gold-500" strokeWidth={2.2} />
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: PAGE_SIZE }).map((_, i) => (
-          <div key={i} className="flex animate-pulse gap-4 rounded-[var(--radius-md)] bg-mist p-5">
-            <div className="h-[5.5rem] w-[4.25rem] rounded-[var(--radius-sm)] bg-navy-100/70" />
-            <div className="flex-1 space-y-2.5 pt-1">
-              <div className="h-3.5 w-full rounded bg-navy-100/70" />
-              <div className="h-3.5 w-4/5 rounded bg-navy-100/70" />
-              <div className="mt-6 h-3 w-1/2 rounded bg-navy-100/70" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function ConferencesPage() {
   const { country: countrySlug } = useParams();
   const [params, setParams] = useSearchParams();
@@ -52,28 +33,37 @@ export default function ConferencesPage() {
   const topic = params.get('topic') ?? '';
   const month = params.get('month') ?? '';
   const continent = params.get('continent') ?? '';
-  const page = Number(params.get('page') ?? '1') || 1;
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
 
   const [result, setResult] = useState<Paged<Conference> | null>(null);
   // Counts loaded result sets, so each new set of cards plays its entrance again (even if a card was already shown).
   const [resultRun, setResultRun] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
     setLoading(true);
-    listConferences({ topic, month, continent, country: countrySlug, page, pageSize: PAGE_SIZE }).then((r) => {
-      if (live) {
+    setFailed(false);
+    listConferences({ topic, month, continent, country: countrySlug, page, pageSize: PAGE_SIZE })
+      .then((r) => {
+        if (!live) return;
         setResult(r);
         setResultRun((n) => n + 1);
         setLoading(false);
-      }
-    });
+      })
+      .catch(() => {
+        if (!live) return;
+        setResult(null);
+        setFailed(true);
+        setLoading(false);
+      });
     return () => {
       live = false;
     };
-  }, [topic, month, continent, countrySlug, page]);
+  }, [topic, month, continent, countrySlug, page, attempt]);
 
   const topicName = topicBySlug(topic)?.name;
   const heading = country ? `Conferences in ${country.name}` : topicName ? `${topicName} conferences` : 'Upcoming conferences';
@@ -115,13 +105,13 @@ export default function ConferencesPage() {
     return () => window.clearTimeout(t);
   }, []); // run once, on landing
 
-  const months = useMemo(() => conferenceSnapshot.months(), []);
+  const { data: facets } = useLoad(getConferenceFacets);
   const popular = popularCountryCodes.map((c) => countryByCode(c)!).filter(Boolean);
   // Filter offers only countries with conferences; a country opened from a link (e.g. the continent list) is kept so it shows as selected.
   const countryOptions = useMemo(() => {
-    const list = conferenceSnapshot.countriesWithConferences();
+    const list = facets?.countries ?? [];
     return country && !list.some((c) => c.code === country.code) ? [...list, country].sort((a, b) => a.name.localeCompare(b.name)) : list;
-  }, [country]);
+  }, [country, facets]);
   const activeCount = [topic, month, continent, countrySlug].filter(Boolean).length;
 
   const crumbs = country ? [{ label: 'Upcoming conferences', to: '/conferences' }, { label: country.name }] : [{ label: 'Upcoming conferences' }];
@@ -192,7 +182,7 @@ export default function ConferencesPage() {
         <section aria-labelledby="results-heading" aria-busy={loading}>
           <nav ref={resultsTopRef} aria-label="Conferences by month" className="border-b border-rule pb-4">
             <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
-              {['', ...months].map((m) => {
+              {['', ...(facets?.months ?? [])].map((m) => {
                 const active = month === m;
                 return (
                   <li key={m || 'all'}>
@@ -218,7 +208,7 @@ export default function ConferencesPage() {
           </nav>
           <div className="mt-5 mb-5 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="results-heading" ref={headingRef} tabIndex={-1} className="font-serif text-xl outline-none" aria-live="polite">
-              {loading ? 'Loading conferences…' : `${result?.total ?? 0} conference${result?.total === 1 ? '' : 's'} found`}
+              {loading ? 'Loading conferences…' : failed ? 'Conferences' : `${result?.total ?? 0} conference${result?.total === 1 ? '' : 's'} found`}
             </h2>
             {continent && (
               <button onClick={() => setParam('continent', '')} className="inline-flex items-center gap-1 rounded-full bg-mist px-3 py-1 text-sm font-semibold text-navy-900 hover:bg-navy-100">
@@ -229,7 +219,9 @@ export default function ConferencesPage() {
           </div>
 
           {/* First load only; later changes fade the current grid out instead (see below). */}
-          {loading && !result && <Loading />}
+          {loading && !result && <ConferenceCardsLoading count={PAGE_SIZE} />}
+
+          {failed && <LoadError onRetry={() => setAttempt((n) => n + 1)} />}
 
           {!loading && result && result.items.length === 0 && (
             <div className="flex flex-col items-center py-16 text-center">

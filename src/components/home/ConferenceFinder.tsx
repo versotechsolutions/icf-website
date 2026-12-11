@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { topics } from '@/data/topics';
-import { conferenceSnapshot } from '@/services/conferences';
+import { getConferenceFacets } from '@/services/conferences';
+import { useLoad } from '@/hooks/useLoad';
 import { formatMonthKey } from '@/utils/format';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { Button } from '@/components/ui/Button';
@@ -10,8 +11,7 @@ import { Button } from '@/components/ui/Button';
 /** Hero search instrument: the site's primary job is conference discovery. */
 export function ConferenceFinder() {
   const navigate = useNavigate();
-  const months = conferenceSnapshot.months();
-  const countryOptions = conferenceSnapshot.countriesWithConferences();
+  const { data: facets } = useLoad(getConferenceFacets);
   const [month, setMonth] = useState('');
   const [topic, setTopic] = useState('');
   const [country, setCountry] = useState('');
@@ -38,7 +38,7 @@ export function ConferenceFinder() {
         </label>
         <select id="finder-month" className="field-input" value={month} onChange={(e) => setMonth(e.target.value)}>
           <option value="">Any month</option>
-          {months.map((m) => (
+          {facets?.months.map((m) => (
             <option key={m} value={m}>
               {formatMonthKey(m)}
             </option>
@@ -58,7 +58,7 @@ export function ConferenceFinder() {
           ))}
         </select>
       </div>
-      <CountryCombobox id="finder-country" label="Country" value={country} onChange={setCountry} placeholder="Any country" options={countryOptions} />
+      <CountryCombobox id="finder-country" label="Country" value={country} onChange={setCountry} placeholder="Any country" options={facets?.countries ?? []} />
       <Button type="submit" size="lg" className="md:h-[2.875rem] md:py-0">
         <Search aria-hidden className="size-4" />
         Find conferences

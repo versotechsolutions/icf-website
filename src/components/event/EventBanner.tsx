@@ -5,7 +5,6 @@ import { countryByCode } from '@/data/countries';
 import { topicBySlug } from '@/data/topics';
 import { useSitePath } from '@/hooks/useEventSite';
 import { Container } from '@/components/ui/Container';
-import { SampleTag } from '@/components/ui/Notice';
 import { cn } from '@/utils/cn';
 import { formatDateRange } from '@/utils/format';
 import type { Conference } from '@/types';
@@ -50,7 +49,6 @@ export function EventBanner({ conference: conf, isHome }: { conference: Conferen
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-[var(--radius-sm)] border border-gold-400/70 px-2.5 py-1 font-serif text-lg font-semibold text-gold-300">{conf.acronym}</span>
           {topic && <span className="text-white/85">{topic.name}</span>}
-          <SampleTag />
         </div>
         <Title className="mt-4 max-w-4xl text-left font-serif text-[1.85rem] font-bold leading-[1.15] tracking-[-0.01em] text-balance text-white sm:text-[2.35rem]">
           {conf.title}
@@ -70,7 +68,6 @@ export function EventBanner({ conference: conf, isHome }: { conference: Conferen
               <div className="leading-tight">
                 <dt className="text-[0.7rem] font-semibold uppercase tracking-[0.06em] text-globe-100/80">
                   {label}
-                  {label !== 'Format' && <span className="sr-only"> (sample)</span>}
                 </dt>
                 <dd className="whitespace-nowrap text-[1.15rem] font-bold text-white md:text-[1.05rem] lg:text-[1.15rem]">{value}</dd>
                 {note && <dd className="text-[0.76rem] font-medium text-globe-100/80">{note}</dd>}

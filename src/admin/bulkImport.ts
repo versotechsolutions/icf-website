@@ -1,5 +1,5 @@
 /**
- * Excel bulk upload for Conference Management (frontend demo).
+ * Excel bulk upload for Conference Management (checked in the browser; not saved to the API yet).
  * Column set follows the manual Add conference form, which itself follows the "Single/Bulk
  * Events Upload" list in ICF Admin Dashboard.docx within the agreed scope.
  * SheetJS is loaded on demand so it never enters the public site's bundle.
@@ -204,7 +204,6 @@ export async function parseConferenceFile(file: File, existing: AdminConference[
             mode,
             status,
             featured: featured === 'Yes',
-            isSample: true,
             addedInSession: true,
             details: { ...values, eventType, topic: topic.slug, country: country.name },
           };

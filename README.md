@@ -1,8 +1,8 @@
-# International Conference Forum (ICF) website, Phase 1 frontend
+# International Conference Forum (ICF) website
 
 Official website frontend for the **International Conference Forum (ICF)**, an academic and research conference organisation. Built by VersoTech Solutions.
 
-> **Phase 1 is frontend only.** There is no backend, database, API, authentication, payment or email integration. Conference listings and all admin data are **development sample data**, labelled "Sample" in the UI. Client-supplied copy is used wherever it exists; see [docs/content-mapping.md](docs/content-mapping.md).
+> **Phase 2 in progress.** The public conference pages read from the API in `server/`; see [docs/phase2-backend.md](docs/phase2-backend.md) for setup and what is still to be connected. The conferences and all admin data are **sample data** and must be replaced before launch. Client-supplied copy is used wherever it exists; see [docs/content-mapping.md](docs/content-mapping.md).
 
 ## Stack
 

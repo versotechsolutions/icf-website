@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Building2, FileDown, FileText, Globe2, Tag } from 'lucide-react';
-import { agendaHighlights, exampleVenue } from '@/data/content';
+import { agendaHighlights } from '@/data/content';
 import { countryByCode } from '@/data/countries';
 import { topicBySlug } from '@/data/topics';
 import { useEventSite, useSitePath } from '@/hooks/useEventSite';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { Container } from '@/components/ui/Container';
-import { Notice } from '@/components/ui/Notice';
 import { QuickLinks } from '@/components/conference/QuickLinks';
 import { AboutConferenceSection, HighlightsSection, RegistrationInfoSection } from '@/components/conference/ConferenceSections';
 import { ContactBlock } from '@/components/layout/ContactBlock';
@@ -28,7 +27,6 @@ export default function ConferenceDetailsPage() {
 
   const country = countryByCode(conf.countryCode);
   const topic = topicBySlug(conf.topicSlug);
-  const isExample = conf.slug === 'icicgb-26';
 
   return (
     <>
@@ -45,12 +43,6 @@ export default function ConferenceDetailsPage() {
 
       <Container className="grid gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:gap-14">
         <div className="min-w-0 space-y-16">
-          <Notice tone="sample" title="Example conference page">
-            {isExample
-              ? 'ICICGB-26 and its description come from the client brief. Dates, city and format shown here are placeholders until ICF confirms them.'
-              : 'This conference is development sample data used to demonstrate the layout.'}
-          </Notice>
-
           <AboutConferenceSection conference={conf} />
           <HighlightsSection />
           <RegistrationInfoSection />
@@ -79,15 +71,15 @@ export default function ConferenceDetailsPage() {
               Venue
             </h2>
             <span className="rule-gold mt-4" aria-hidden />
-            {isExample ? (
+            {conf.venueName ? (
               <div className="mt-6 flex gap-4 rounded-[var(--radius-lg)] border border-rule p-6">
                 <Building2 aria-hidden className="size-7 shrink-0 text-globe-600" strokeWidth={1.5} />
                 <div>
-                  <p className="text-sm font-semibold text-gold-700">Tentative venue (example from client brief)</p>
+                  <p className="text-sm font-semibold text-gold-700">{conf.venueStatus} venue</p>
                   <address className="mt-1 not-italic leading-relaxed">
-                    <span className="font-serif text-xl font-semibold text-navy-900">{exampleVenue.name}</span>
+                    <span className="font-serif text-xl font-semibold text-navy-900">{conf.venueName}</span>
                     <br />
-                    {exampleVenue.lines.join(', ')}
+                    {conf.venueAddress?.split('\n').join(', ')}
                   </address>
                 </div>
               </div>

@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Info } from 'lucide-react';
 import { registrationCategoriesIntro, registrationFees, registrationInfo, registrationIntro, registrationRules, registrationSteps } from '@/data/content';
 import { site } from '@/data/site';
-import { conferenceSnapshot } from '@/services/conferences';
+import { listAllConferences } from '@/services/conferences';
+import { useLoad } from '@/hooks/useLoad';
 import { useEventSite } from '@/hooks/useEventSite';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { useForm } from '@/hooks/useForm';
@@ -11,7 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EventInfoLayout } from '@/layouts/EventInfoLayout';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Notice } from '@/components/ui/Notice';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { CheckboxField, SelectField, TextField } from '@/components/forms/Fields';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { ContactBlock } from '@/components/layout/ContactBlock';
@@ -99,7 +100,7 @@ function FeeTable({ conf, selected, period, onPick }: { conf?: Conference; selec
 
 export default function RegistrationPage() {
   usePageMeta('Registration', 'Register for an International Conference Forum (ICF) conference: categories, fees in USD and registration steps.');
-  const conferences = conferenceSnapshot.upcoming();
+  const { data: listed, failed, retry } = useLoad(listAllConferences);
   const [done, setDone] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   // "Join as Attendee" on the event banner links here with ?category=attendee to preselect the Listener / Attendee fee.
@@ -107,6 +108,7 @@ export default function RegistrationPage() {
   const startCategory = params.get('category') === 'attendee' ? 'Listener / Attendee' : '';
   // On an event site the conference is already known, so its fee deadlines apply straight away.
   const eventConf = useEventSite()?.conference;
+  const conferences = listed ?? (eventConf ? [eventConf] : []);
   const findConf = (slug: string) => conferences.find((c) => c.slug === slug);
 
   const periodOpen: Rule = (v, all) => (isClosed(findConf(all.conference), v as Period) ? 'This fee period has closed for the chosen conference.' : null);
@@ -140,19 +142,17 @@ export default function RegistrationPage() {
 
   const formBody = (
     <>
-      {/* The event popup goes straight to the form; the main site's page form keeps the demonstration notice. */}
-      {!eventConf && (
-        <Notice tone="sample" className="mt-6">
-          Frontend demonstration. Details entered here are validated in the browser only; nothing is submitted, stored or charged.
-        </Notice>
-      )}
-
       {done ? (
         <div role="status" className={cn(!eventConf && 'mt-8', 'rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8')}>
           <CheckCircle2 aria-hidden className="size-9 text-success" />
           <h3 className="mt-4 text-h3">Registration details checked</h3>
           <p className="mt-2 max-w-[60ch] text-ink/85">
-            In the live site, {form.values.fullName} would now continue to payment for {form.values.category} ({amount !== null && formatUsd(amount)}) and receive a confirmation at {form.values.email}.
+            Thank you, {form.values.fullName}. Your registration as {form.values.category} ({amount !== null && formatUsd(amount)}) is not complete yet. To complete it and receive the bank transfer details, please email{' '}
+            <SupportEmail /> or call{' '}
+            <a className="link-underline whitespace-nowrap" href={site.contact.phoneHref}>
+              {site.contact.phone}
+            </a>
+            .
           </p>
           <Button
             variant="secondary"
@@ -201,8 +201,18 @@ export default function RegistrationPage() {
                 label="Conference"
                 required
                 className="sm:col-span-2"
-                placeholder="Choose a conference"
-                options={conferences.map((c) => ({ value: c.slug, label: `${c.acronym}: ${c.title} (sample)` }))}
+                placeholder={listed || failed ? 'Choose a conference' : 'Loading conferences…'}
+                hint={
+                  failed && (
+                    <>
+                      The conference list could not be loaded.{' '}
+                      <button type="button" className="link-underline font-semibold" onClick={retry}>
+                        Try again
+                      </button>
+                    </>
+                  )
+                }
+                options={conferences.map((c) => ({ value: c.slug, label: `${c.acronym}: ${c.title}` }))}
                 {...form.field('conference')}
               />
               <SelectField label="Registration category" required placeholder="Choose a category" options={registrationFees.map((f) => f.category)} {...form.field('category')} />
@@ -273,7 +283,7 @@ export default function RegistrationPage() {
               </Button>
             )}
             <p id="pay-note" className="mt-2 text-left text-xs text-muted">
-              Online payment is connected in a later phase.
+              Payment is by bank transfer. Contact the ICF Conference Coordinator for the account details.
             </p>
           </aside>
         </form>

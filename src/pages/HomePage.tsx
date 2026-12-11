@@ -5,17 +5,19 @@ import { aboutIntro, mission, pillars, vision } from '@/data/content';
 import { continents, countries } from '@/data/countries';
 import { topics } from '@/data/topics';
 import { site } from '@/data/site';
-import { conferenceSnapshot } from '@/services/conferences';
+import { listConferences } from '@/services/conferences';
+import { useLoad } from '@/hooks/useLoad';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { Container } from '@/components/ui/Container';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { ButtonLink } from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Notice';
 import { ConferenceFinder } from '@/components/home/ConferenceFinder';
 import { HeroSlider } from '@/components/home/HeroSlider';
 import { EnquiryButton } from '@/components/home/EnquiryButton';
 import { PeerReviewTimeline } from '@/components/home/PeerReviewTimeline';
 import { ConferenceCard } from '@/components/conference/ConferenceCard';
+import { ConferenceCardsLoading } from '@/components/conference/ConferenceCardsLoading';
+import { LoadError } from '@/components/ui/LoadError';
 import { BounceInUp } from '@/components/ui/BounceInUp';
 import { TopicIcon } from '@/components/conference/TopicIcon';
 import { cn } from '@/utils/cn';
@@ -90,8 +92,11 @@ function AboutIntro() {
   );
 }
 
+const UPCOMING_COUNT = 6;
+const loadUpcoming = () => listConferences({ pageSize: UPCOMING_COUNT });
+
 function Upcoming() {
-  const list = conferenceSnapshot.upcoming(6);
+  const { data, failed, retry } = useLoad(loadUpcoming);
   return (
     <section className="bg-mist py-20 lg:py-24" aria-labelledby="upcoming-heading">
       <Container>
@@ -105,16 +110,21 @@ function Upcoming() {
             </ButtonLink>
           }
         />
-        <Notice tone="sample" className="mt-8">
-          These listings are development sample data used to demonstrate the design. They will be replaced by ICF's live conference records.
-        </Notice>
         {/* Same card entrance as the Conferences page: each card rises in as it scrolls into view. */}
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map((c) => (
-            <BounceInUp key={c.id} className="grid">
-              <ConferenceCard c={c} tone="white" />
-            </BounceInUp>
-          ))}
+        <div className="mt-8">
+          {failed ? (
+            <LoadError onRetry={retry} />
+          ) : !data ? (
+            <ConferenceCardsLoading count={UPCOMING_COUNT} />
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {data.items.map((c) => (
+                <BounceInUp key={c.id} className="grid">
+                  <ConferenceCard c={c} tone="white" />
+                </BounceInUp>
+              ))}
+            </div>
+          )}
         </div>
       </Container>
     </section>

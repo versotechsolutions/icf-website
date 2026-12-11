@@ -5,6 +5,7 @@ import { useForm } from '@/hooks/useForm';
 import { submitSubscription } from '@/services/subscriptions';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { TextField } from '@/components/forms/Fields';
 import { email, phone, required } from '@/utils/validation';
 
@@ -53,15 +54,12 @@ export function SubscribeButton() {
         Subscribe
       </button>
 
-      <Modal open={open} onClose={close} title={sentTo ? 'Subscribed' : `Subscribe to ${conference.acronym}`}>
+      <Modal open={open} onClose={close} title={sentTo ? 'Thank you' : `Subscribe to ${conference.acronym}`}>
         {sentTo ? (
           <div role="status">
             <CheckCircle2 aria-hidden className="size-9 text-success" />
             <p className="mt-3 text-ink/85">
-              Thank you, {sentTo}. You are subscribed to updates for {conference.acronym}.
-            </p>
-            <p className="mt-3 text-sm text-muted">
-              Frontend demonstration: nothing is sent yet. In the live site ICF will receive an email with your details and this event link:{' '}
+              Thank you, {sentTo}. To receive updates for {conference.acronym}, please email <SupportEmail /> with this event link:{' '}
               <span className="break-all font-semibold text-navy-900">{eventUrl}</span>
             </p>
             <div className="mt-5 flex justify-end border-t border-rule pt-4">

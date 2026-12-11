@@ -7,7 +7,7 @@ import { TextField, CheckboxField } from '@/components/forms/Fields';
 import { Button } from '@/components/ui/Button';
 import { OrbitLines } from '@/components/ui/OrbitLines';
 
-/** Admin sign-in screen (UI only). Production authentication is out of Phase 1 scope. */
+/** Admin sign-in screen. Not connected to the API yet: any valid email and password opens the dashboard. */
 export default function LoginPage() {
   const navigate = useNavigate();
   const [show, setShow] = useState(false);
@@ -37,9 +37,6 @@ export default function LoginPage() {
           <img src="/images/icf-emblem.webp" alt="" className="h-12 w-auto lg:hidden" />
           <h2 className="mt-6 text-h2 lg:mt-0">Sign in</h2>
           <p className="mt-2 text-muted">Use your ICF administrator account.</p>
-          <p className="mt-4 rounded-[var(--radius-md)] border border-dashed border-gold-500/60 bg-gold-50 px-3 py-2 text-sm text-gold-700">
-            Demo: any valid email and password opens the dashboard. No real authentication is performed.
-          </p>
           <form noValidate onSubmit={form.handleSubmit(() => navigate('/admin'))} className="mt-6 space-y-5">
             <TextField label="Email address" required type="email" autoComplete="username" {...form.field('email')} />
             <div className="relative">

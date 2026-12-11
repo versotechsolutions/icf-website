@@ -70,7 +70,7 @@ export default function AdminLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
   useEffect(() => {
-    document.title = 'ICF Admin (demo)';
+    document.title = 'ICF Admin';
   }, []);
 
   return (
@@ -100,7 +100,7 @@ export default function AdminLayout() {
                   <Menu className="size-5" />
                 </button>
                 <span className="rounded-full border border-dashed border-gold-500/70 bg-gold-50 px-3 py-1 text-xs font-semibold text-gold-700">
-                  Demo mode: sample data, no changes are saved
+                  Changes are not saved yet
                 </span>
               </div>
               <div className="flex items-center gap-3">

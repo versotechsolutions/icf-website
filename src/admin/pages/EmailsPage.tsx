@@ -89,11 +89,11 @@ export default function EmailsPage() {
             </div>
           )}
           <div className="mt-6 flex flex-wrap gap-2 border-t border-rule pt-5">
-            <Button onClick={() => toast(`${active.name} template saved in this demo session.`)}>Save template</Button>
+            <Button onClick={() => toast(`${active.name} template updated for this session (not saved yet).`)}>Save template</Button>
             <Button variant="secondary" onClick={() => setPreview((p) => !p)}>
               <Eye aria-hidden className="size-4" /> {preview ? 'Edit' : 'Preview'}
             </Button>
-            <Button variant="ghost" onClick={() => toast('Test email not sent: email delivery is connected in a later phase.')}>
+            <Button variant="ghost" onClick={() => toast('Test email not sent: email delivery is not available yet.')}>
               <Send aria-hidden className="size-4" /> Send test email
             </Button>
           </div>

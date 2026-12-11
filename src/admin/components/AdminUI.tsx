@@ -100,7 +100,7 @@ export function SegmentedFilter<T extends string>({ options, value, onChange, la
   );
 }
 
-/** Builds and downloads a CSV in the browser from demo rows. */
+/** Builds and downloads a CSV in the browser from the given rows. */
 export function downloadCsv(filename: string, rows: Record<string, string | number>[]) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);

@@ -17,6 +17,7 @@ import { eventQuickLinks } from '@/data/site';
 import { useSitePath } from '@/hooks/useEventSite';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { TextField } from '@/components/forms/Fields';
 import { useForm } from '@/hooks/useForm';
 import { email, phone, required } from '@/utils/validation';
@@ -44,7 +45,9 @@ function BrochureForm({ onDone }: { onDone: () => void }) {
       <div className="flex flex-col items-start gap-4">
         <p className="flex items-start gap-2 text-navy-900">
           <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-success" />
-          Request recorded in this demonstration. In the live site the brochure will be emailed to {form.values.email}.
+          <span>
+            Thank you, {form.values.name}. To receive the brochure, please email your request to <SupportEmail />.
+          </span>
         </p>
         <Button variant="secondary" onClick={onDone}>
           Close
@@ -59,7 +62,6 @@ function BrochureForm({ onDone }: { onDone: () => void }) {
       <TextField label="Email address" required type="email" autoComplete="email" {...form.field('email')} />
       <TextField label="Phone number" type="tel" autoComplete="tel" {...form.field('phone')} />
       <TextField label="Organisation / institution" autoComplete="organization" {...form.field('institution')} />
-      <p className="text-xs text-muted">Frontend demonstration: nothing is sent or stored.</p>
       <Button type="submit" className="justify-self-start">
         <Download aria-hidden className="size-4" />
         Request brochure

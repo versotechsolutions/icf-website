@@ -11,7 +11,7 @@ type Step = 'choose' | 'reading' | 'preview' | 'done';
 
 /**
  * Excel bulk upload: download template → choose file → preview with validation →
- * confirm or cancel → import summary. Demo only: records go into this session's list.
+ * confirm or cancel → import summary. Records go into this session's list.
  */
 export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -56,7 +56,7 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
 
   const confirmImport = () => {
     addConferences(valid.map((r) => r.conference!));
-    toast(`${valid.length} conference${valid.length === 1 ? '' : 's'} imported into this demo session (not saved).`);
+    toast(`${valid.length} conference${valid.length === 1 ? '' : 's'} imported for this session (not saved yet).`);
     setStep('done');
   };
 
@@ -192,7 +192,7 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
               ))}
             </ul>
           )}
-          <p className="mt-4 text-sm text-muted">Demo mode: imported conferences stay in this browser session only and are not saved.</p>
+          <p className="mt-4 text-sm text-muted">Imported conferences stay in this browser session only and are not saved yet.</p>
           <div className="mt-5 flex justify-end gap-2 border-t border-rule pt-4">
             <Button variant="secondary" onClick={reset}>
               Upload another file

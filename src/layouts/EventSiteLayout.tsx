@@ -7,6 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { ScrollManager } from '@/components/layout/ScrollManager';
 import { Container } from '@/components/ui/Container';
+import { LoadError } from '@/components/ui/LoadError';
 import { EventBrand, EventFooter, EventMasthead, EventUtilityBar } from '@/components/event/EventChrome';
 import { EventBanner } from '@/components/event/EventBanner';
 import { FloatingActions } from '@/components/event/FloatingActions';
@@ -22,15 +23,21 @@ export function EventSiteLayout() {
   const { slug = '' } = useParams();
   const { pathname } = useLocation();
   const [conference, setConference] = useState<Conference | null | undefined>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
     setConference(null);
-    getConference(slug).then((c) => live && setConference(c));
+    setFailed(false);
+    getConference(slug).then(
+      (c) => live && setConference(c),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
-  }, [slug]);
+  }, [slug, attempt]);
 
   // Unknown conference: show the organisation site's "not found" page.
   if (conference === undefined)
@@ -42,6 +49,13 @@ export function EventSiteLayout() {
         </main>
         <Footer />
       </div>
+    );
+
+  if (failed)
+    return (
+      <Container className="py-24">
+        <LoadError onRetry={() => setAttempt((n) => n + 1)} />
+      </Container>
     );
 
   if (conference === null)

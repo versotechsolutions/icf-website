@@ -35,10 +35,10 @@ export default function RegistrationsPage() {
 
   const exportCsv = () => {
     downloadCsv(
-      'icf-registrations-sample.csv',
+      'icf-registrations.csv',
       list.map((r) => ({ Reference: r.ref, Name: r.name, Email: r.email, Country: r.country, Institution: r.institution, Conference: acronym(r.conferenceSlug), Category: r.category, Period: r.period, AmountUSD: r.amount, Status: r.status, Date: r.date })),
     );
-    toast(`Exported ${list.length} sample registrations to CSV.`);
+    toast(`Exported ${list.length} registrations to CSV.`);
   };
 
   const sel = 'field-input py-2 text-sm';
@@ -118,7 +118,7 @@ export default function RegistrationsPage() {
         </Table>
       </Panel>
       <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <p className="text-sm text-muted">{list.length} registrations (sample data)</p>
+        <p className="text-sm text-muted">{list.length} registrations</p>
         <Pagination page={page} totalPages={pages} onChange={setPage} />
       </div>
     </>

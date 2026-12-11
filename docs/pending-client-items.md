@@ -6,7 +6,7 @@ The Phase 1 frontend has been built without waiting for the items below. Each on
 
 | # | Item | Where it appears | Current state |
 |---|---|---|---|
-| A1 | **Real conference records**: title, acronym, subject area, dates, city/country, venue, fees and deadlines per conference | Home "Upcoming conferences", listing, details pages, admin | Sample data marked "Sample" |
+| A1 | **Real conference records**: title, acronym, subject area, dates, city/country, venue, fees and deadlines per conference | Home "Upcoming conferences", listing, details pages, admin | Sample conferences, no longer labelled. **Replace before launch** |
 | A2 | **Delegate testimonials**: quote, name, affiliation, photo and permission to publish | Home "Experience shared by our delegates" | Placeholder slider frame |
 | A3 | **Associated partner logos**: artwork and approval to display | Home "Our associated partners" | 5 empty logo slots |
 | A4 | **Gallery photographs** from ICF events, with captions | Gallery | "Gallery will be updated soon" state |
@@ -17,7 +17,7 @@ The Phase 1 frontend has been built without waiting for the items below. Each on
 | A9 | **Social media profile URLs** (Facebook, LinkedIn named in the brief) | Contact page | "link pending" labels, not linked |
 | A10 | **Full postal address** (only "Chennai" supplied) | Footer, contact | Not shown; the location was removed at the client's request |
 | A11 | **Detailed programme per conference**: actual sessions, speakers, timings | Programme, conference details | Indicative schedule from Program.docx, labelled indicative |
-| A12 | **Confirmed venues** per conference and map links | Tentative venue, details | Hilton Nagoya shown as "example from client brief" |
+| A12 | **Confirmed venues** per conference and map links | Tentative venue, details | Hilton Nagoya (example from the brief) shown as the tentative venue of ICICGB-26; other conferences show "to be announced" |
 | A13 | **Call for papers introduction** and **submission deadlines** | Call for papers | Short neutral intro; deadlines deferred to the conference pages |
 | A14 | **"Publication Information"** content, listed in the footer document | Footer (omitted) | Not linked, because the client asked to remove the Journal Publication box and no content was supplied |
 | A15 | **Life Sciences subtopics**: the "Physical and Life Sciences" list contains only physics and chemistry themes | Topics, call for papers | Shown as supplied |

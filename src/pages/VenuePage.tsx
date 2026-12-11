@@ -1,43 +1,33 @@
 import { Link } from 'react-router-dom';
 import { Building2, MapPinned, Plane } from 'lucide-react';
-import { exampleVenue } from '@/data/content';
 import { usePageMeta } from '@/hooks/usePageMeta';
-import { useSitePath } from '@/hooks/useEventSite';
+import { useEventSite, useSitePath } from '@/hooks/useEventSite';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EventInfoLayout } from '@/layouts/EventInfoLayout';
-import { Notice } from '@/components/ui/Notice';
 
-/**
- * Tentative venue. The client document supplies one EXAMPLE venue and notes that venues
- * will be managed from the dashboard per conference. The example is shown as such.
- */
+/** Venue of the conference whose event site is open. */
 export default function VenuePage() {
   usePageMeta('Tentative venue', 'Tentative venue details for ICF conferences.');
   const sitePath = useSitePath();
+  const conf = useEventSite()?.conference;
   return (
     <>
       <PageHeader title="Tentative venue" crumbs={[{ label: 'Conference information' }, { label: 'Tentative venue' }]} intro="Venue details are confirmed for each conference and published here and on the conference page." />
       <EventInfoLayout>
-        <Notice tone="sample" title="Example venue from the client brief">
-          The venue below is the example supplied in the Tentative Venue document. In Phase 2, each conference's venue will be managed from the admin dashboard.
-        </Notice>
-
-        <section aria-labelledby="venue-h" className="mt-8 grid overflow-hidden rounded-[var(--radius-lg)] border border-rule md:grid-cols-[1.1fr_1fr]">
+        <section aria-labelledby="venue-h" className="grid overflow-hidden rounded-[var(--radius-lg)] border border-rule md:grid-cols-[1.1fr_1fr]">
           <div className="p-8 sm:p-10">
             <Building2 aria-hidden className="size-9 text-gold-500" strokeWidth={1.4} />
             <h2 id="venue-h" className="mt-5 text-sm font-semibold text-muted">
-              Tentative venue details
+              {conf?.venueStatus ?? 'Tentative'} venue details
             </h2>
-            <address className="mt-2 not-italic">
-              <span className="block font-serif text-[2rem] font-semibold leading-tight text-navy-900">{exampleVenue.name}</span>
-              <span className="mt-4 block space-y-0.5 text-lg leading-relaxed text-ink/85">
-                {exampleVenue.lines.map((l) => (
-                  <span key={l} className="block">
-                    {l}
-                  </span>
-                ))}
-              </span>
-            </address>
+            {conf?.venueName ? (
+              <address className="mt-2 not-italic">
+                <span className="block font-serif text-[2rem] font-semibold leading-tight text-navy-900">{conf.venueName}</span>
+                <span className="mt-4 block whitespace-pre-line text-lg leading-relaxed text-ink/85">{conf.venueAddress}</span>
+              </address>
+            ) : (
+              <p className="mt-2 text-lg leading-relaxed text-ink/85">{conf ? `The venue for ${conf.acronym} will be announced by ICF.` : 'The venue is announced on each conference page.'}</p>
+            )}
           </div>
           {/* Map placeholder: no map embed until the venue is confirmed */}
           <div className="relative flex min-h-64 flex-col items-center justify-center gap-3 bg-navy-900 p-8 text-center text-white">

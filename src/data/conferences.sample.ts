@@ -1,10 +1,8 @@
 /**
  * DEVELOPMENT SAMPLE DATA — NOT REAL ICF CONFERENCES.
  *
- * The client brief requires conference results to come from ICF's database. That integration
- * is out of scope for Phase 1, so these records exist only to demonstrate the listing,
- * filters, pagination and detail layouts. Every record carries `isSample: true` and the UI
- * labels them as sample listings.
+ * Loaded into the database by `npm run db:seed -- --sample` and still shown in the admin area.
+ * The website does not label them, so they must be replaced with real conferences before launch.
  *
  * Titles are built from the client's Call for Papers subject list. ICICGB-26 is the example
  * conference named in "About Conf page.docx"; its date and city here are placeholders
@@ -78,6 +76,5 @@ export const sampleConferences: Conference[] = rows.map(
     mode,
     status,
     featured,
-    isSample: true,
   }),
 );

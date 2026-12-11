@@ -8,5 +8,6 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  server: { port: 5173 },
+  // The API in server/ runs on port 4000; `vite preview` uses the same setting.
+  server: { port: 5173, proxy: { '/api': 'http://localhost:4000' } },
 });

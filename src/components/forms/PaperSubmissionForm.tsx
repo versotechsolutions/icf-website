@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, FileUp, Send } from 'lucide-react';
 import { useForm } from '@/hooks/useForm';
 import { Button } from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Notice';
+import { SupportEmail } from '@/components/ui/SupportEmail';
 import { FieldShell, SelectField, TextField } from '@/components/forms/Fields';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { email, phone, required, selectRequired, type Rule } from '@/utils/validation';
@@ -56,7 +56,7 @@ export function PaperSubmissionForm() {
         <CheckCircle2 aria-hidden className="size-9 text-success" />
         <h3 className="mt-4 text-h3">Paper ready to submit</h3>
         <p className="mt-2 text-ink/85">
-          Thank you, {form.values.fullName}. In the live site "{form.values.paperTitle}" will be sent to the ICF team, and an acknowledgment emailed to {form.values.email} within three working days.
+          Thank you, {form.values.fullName}. To complete your submission, please email "{form.values.paperTitle}" as a Word document to <SupportEmail />.
         </p>
         <Button
           variant="secondary"
@@ -151,9 +151,6 @@ export function PaperSubmissionForm() {
         </label>
       </FieldShell>
 
-      <Notice tone="sample" className="sm:col-span-2">
-        Frontend demonstration: the form validates in the browser but does not upload or store papers yet.
-      </Notice>
       <div className="sm:col-span-2">
         <Button type="submit" size="lg">
           <Send aria-hidden className="size-4" />

@@ -30,16 +30,26 @@ export interface Conference {
   topicSlug: string;
   countryCode: string;
   city: string;
-  /** ISO date (yyyy-mm-dd). Sample data only. */
+  /** ISO date (yyyy-mm-dd). */
   startDate: string;
   endDate: string;
-  /** Last day (ISO) of each registration fee period. Sample data only. */
-  registrationDeadlines?: { pre: string; standard: string };
+  /** Last day (ISO) of each registration fee period. */
+  registrationDeadlines?: { pre: string; standard: string } | null;
   mode: ConferenceMode;
   status: ConferenceStatus;
   featured?: boolean;
-  /** Every record in this phase is development sample data. */
-  isSample: true;
+  venueName?: string | null;
+  /** One address line per row. */
+  venueAddress?: string | null;
+  venueStatus?: 'Tentative' | 'Confirmed';
+}
+
+/** Filter options and counts based on the conferences currently listed. */
+export interface ConferenceFacets {
+  months: string[]; // yyyy-mm
+  countries: Country[];
+  /** Number of conferences by topic slug. */
+  topics: Record<string, number>;
 }
 
 export interface ConferenceQuery {
