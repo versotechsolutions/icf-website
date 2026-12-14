@@ -13,7 +13,7 @@ const loadDashboard = () => Promise.all([getSummary(), listRegistrations({ pageS
 const countOf = (rows: AdminSummary['registrations'] = []) => rows.reduce((n, r) => n + r.total, 0);
 
 export default function DashboardPage() {
-  const { conferences } = useAdminData();
+  const { conferences = [] } = useAdminData();
   const today = new Date().toISOString().slice(0, 10);
   const by = (s: string) => conferences.filter((c) => c.status === s).length;
   const upcoming = conferences.filter((c) => c.status === 'Published' && c.startDate >= today);

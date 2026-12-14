@@ -524,14 +524,30 @@ await test('Admin registrations: the public registration is listed and can be se
   await page.waitForFunction(() => document.querySelector('tbody').innerText.includes('No registrations match'));
 });
 
-await test('Admin conference delete confirmation removes row', async () => {
-  await go('/admin/conferences');
-  const before = (await page.$$('tbody tr')).length;
-  await page.click('button[aria-label="Delete ICICGB-26"]');
+const confirmDelete = async (acronym) => {
+  await page.click(`button[aria-label="Delete ${acronym}"]`);
   await page.waitForFunction(() => document.querySelector('dialog')?.open);
   const [del] = await page.$$('xpath/.//dialog//button[contains(., "Delete conference")]');
   await del.click();
+};
+
+await test('Admin conference delete: removes a conference, refuses one with registrations', async () => {
+  // A conference to delete, and the conference the website registration test used.
+  const registered = await page.evaluate(async () => {
+    const body = { title: 'Conference to delete', acronym: 'DEL-27', topicSlug: 'law', countryCode: 'IN', city: 'Pune', startDate: '2027-09-01', endDate: '2027-09-02', description: 'Deleted by the smoke test.' };
+    await fetch('/api/admin/conferences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return (await (await fetch('/api/admin/registrations?pageSize=1')).json()).items[0].conferenceAcronym;
+  });
+  await go('/admin/conferences');
+  const before = (await page.$$('tbody tr')).length;
+  await confirmDelete('DEL-27');
   await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n - 1, {}, before);
+
+  await confirmDelete(registered);
+  await page.waitForFunction(() => document.querySelector('dialog[open] [role=alert]')?.textContent.includes('has registrations'));
+  expectRefused(409);
+  await page.keyboard.press('Escape');
+  assert((await page.$$('tbody tr')).length === before - 1, 'a conference with registrations was removed');
 });
 
 await test('Admin conference form validates dates', async () => {
@@ -721,6 +737,50 @@ await test('Admin bulk upload: preview validates, cancel keeps list, confirm imp
   await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n + 2, {}, before);
   const list = await page.$eval('tbody', (t) => t.innerText);
   assert(list.includes('BEO-27') && list.includes('BET-27') && !list.includes('UNK-27'), 'imported rows not in list');
+});
+
+const toastSays = (text) => page.waitForFunction((t) => [...document.querySelectorAll('[aria-live] [role=status]')].some((s) => s.textContent.includes(t)), {}, text);
+
+await test('Admin conference content: published highlights and about text show on the event page', async () => {
+  await go('/admin/content');
+  const id = await page.$eval('select[aria-label=Conference]', (s) => [...s.options].find((o) => o.text === 'ICICGB-26').value);
+  await page.select('select[aria-label=Conference]', id);
+  await page.$eval('#c-title', (el) => el.select());
+  await page.type('#c-title', 'About this smoke test');
+  let [save] = await page.$$('xpath/.//button[normalize-space(.)="Save changes"]');
+  await save.click();
+  await toastSays('About for ICICGB-26 saved');
+
+  const [tab] = await page.$$('xpath/.//div[@aria-label="Page section"]//button[normalize-space(.)="Highlights"]');
+  await tab.click();
+  await page.waitForSelector('#h-0');
+  await page.$eval('#h-0', (el) => el.select());
+  await page.type('#h-0', 'Smoke test highlight');
+  await page.select('#c-status', 'Published');
+  [save] = await page.$$('xpath/.//button[normalize-space(.)="Save changes"]');
+  await save.click();
+  await toastSays('Highlights for ICICGB-26 saved');
+
+  await go('/event/icicgb-26');
+  const text = await page.$eval('main', (m) => m.innerText);
+  assert(text.includes('About this smoke test') && text.includes('Smoke test highlight'), 'saved content not on the event page');
+});
+
+await test('Admin email templates: a change is saved, and a test email can be sent', async () => {
+  await go('/admin/emails');
+  await page.waitForSelector('#t-subject');
+  await page.$eval('#t-subject', (el) => el.select());
+  await page.type('#t-subject', 'Registration received: {{conference_acronym}}');
+  const [save] = await page.$$('xpath/.//button[normalize-space(.)="Save template"]');
+  await save.click();
+  await toastSays('template saved');
+  const [testBtn] = await page.$$('xpath/.//button[contains(., "Send test email")]');
+  await testBtn.click();
+  await toastSays('Test email sent');
+  await go('/admin/emails');
+  await page.waitForSelector('#t-subject');
+  assert((await page.$eval('#t-subject', (el) => el.value)) === 'Registration received: {{conference_acronym}}', 'template change not saved');
+  assert((await page.$eval('main', (m) => m.innerText)).includes('Registration confirmation'), 'recent notifications missing');
 });
 
 await test('Every internal link resolves to a real page', async () => {

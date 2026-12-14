@@ -33,4 +33,5 @@ const send = <T>(method: string, path: string, body: unknown) =>
 
 export const apiPost = <T>(path: string, body: unknown) => send<T>('POST', path, body);
 export const apiPut = <T>(path: string, body: unknown) => send<T>('PUT', path, body);
+export const apiDelete = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 export const apiPatch = <T>(path: string, body: unknown) => send<T>('PATCH', path, body);

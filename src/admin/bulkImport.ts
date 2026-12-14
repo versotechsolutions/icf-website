@@ -1,5 +1,5 @@
 /**
- * Excel bulk upload for Conference Management (checked in the browser; not saved to the API yet).
+ * Excel bulk upload for Conference Management. Rows are checked here for the preview; the API checks them again when they are saved.
  * Column set follows the manual Add conference form, which itself follows the "Single/Bulk
  * Events Upload" list in ICF Admin Dashboard.docx within the agreed scope.
  * SheetJS is loaded on demand so it never enters the public site's bundle.
@@ -7,14 +7,14 @@
 import { countries } from '@/data/countries';
 import { topics } from '@/data/topics';
 import type { ConferenceMode, ConferenceStatus } from '@/types';
-import { slugify, type AdminConference } from './AdminData';
+import type { AdminConference, ConferenceInput } from '@/services/admin';
 
 export const MAX_RECORDS = 10;
 export const MAX_FILE_BYTES = 1024 * 1024;
 export const TEMPLATE_FILENAME = 'icf-conference-upload-template.xlsx';
 const SHEET = 'Conferences';
 
-const eventTypes = ['Conference', 'Seminar', 'Workshop', 'Symposium'];
+const eventTypes: ConferenceInput['eventType'][] = ['Conference', 'Seminar', 'Workshop', 'Symposium'];
 const formats: ConferenceMode[] = ['In person', 'Hybrid', 'Online'];
 const statuses: ConferenceStatus[] = ['Draft', 'Pending', 'Published', 'Completed'];
 
@@ -50,7 +50,8 @@ export type ParsedRow = {
   row: number;
   values: Record<string, string>;
   errors: string[];
-  conference?: AdminConference;
+  /** The record to save, when the row has no errors. */
+  conference?: ConferenceInput;
 };
 
 export type ParseResult = { ok: true; rows: ParsedRow[] } | { ok: false; error: string };
@@ -133,7 +134,6 @@ export async function parseConferenceFile(file: File, existing: AdminConference[
   const existingTitleDates = new Set(existing.map((c) => `${c.title.toLowerCase()}|${c.startDate}`));
   const seenAcronyms = new Map<string, number>();
   const seenTitleDates = new Map<string, number>();
-  const stamp = Date.now().toString(36);
 
   const rows: ParsedRow[] = body.map(({ row, cells }) => {
     const values: Record<string, string> = {};
@@ -188,24 +188,34 @@ export async function parseConferenceFile(file: File, existing: AdminConference[
       else seenTitleDates.set(td, row);
     }
 
-    const conference: AdminConference | undefined =
+    const conference: ConferenceInput | undefined =
       errors.length || !topic || !country
         ? undefined
         : {
-            id: `import-${stamp}-${row}`,
-            slug: slugify(values.acronym),
             title: values.title,
             acronym: values.acronym.toUpperCase(),
             topicSlug: topic.slug,
+            eventType,
+            mode,
             countryCode: country.code,
             city: values.city,
+            state: values.state || null,
+            venueName: values.venueName || null,
+            venueAddress: values.venueAddress || null,
+            venueMapUrl: null,
+            venueStatus: 'Tentative',
             startDate: values.startDate,
             endDate: values.endDate,
-            mode,
+            startTime: values.time || '09:00',
+            timezone: values.timezone || 'Asia/Kolkata',
+            aboutTitle: 'About the conference',
+            description: values.description,
+            earlyDeadline: values.earlyDeadline || null,
+            finalDeadline: values.finalDeadline || null,
+            submissionDeadline: values.submissionDeadline || null,
+            tags: values.tags.split(',').map((t) => t.trim()).filter(Boolean),
             status,
             featured: featured === 'Yes',
-            addedInSession: true,
-            details: { ...values, eventType, topic: topic.slug, country: country.name },
           };
     return { row, values, errors, conference };
   });

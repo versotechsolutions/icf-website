@@ -1,6 +1,6 @@
 # Phase 2: backend and database
 
-The API lives in `server/`, a separate Node.js project beside the website. The public conference lists, event details, registration, and the admin sign-in, registrations, payments, dashboard and reports use it; the other modules still use the website's own data until they are connected (see [Connecting the website](#connecting-the-website)).
+The API lives in `server/`, a separate Node.js project beside the website. Every page that shows or saves data uses it: the conference lists and event pages, registration, the website forms, and every module of the admin area (see [Connecting the website](#connecting-the-website)).
 
 ## Setup
 
@@ -20,6 +20,8 @@ npm run dev                  # http://localhost:4000/api/health
 For the live database, run `npm run db:seed` without `--sample`. All of these commands are safe to run again. Running `admin:create` for an existing email resets that password and signs the account out.
 
 **Passwords:** a signed-in admin can use Change password in the sidebar. "Forgot password?" on the sign-in page emails a link that works once, for 30 minutes. It needs the `SMTP_` settings and `EMAIL_FROM` in `.env` (see `.env.example`); without them, the email is printed in the API terminal during development, and the live server says that reset by email is not available. Set `NODE_ENV=production` on the live server.
+
+**Participant emails:** when someone registers, and when an admin marks their payment as received, the participant gets the email from the matching template under Email notifications. Each email is recorded there as Queued, then Sent or Failed. Without an email account in `.env` they stay Queued, and they are sent once the account is set up and the API restarts.
 
 **Support inbox:** new registrations and the website forms (Contact, Enquiry, Download brochure, Paper submission with its Word file, Subscribe) are emailed to `SUPPORT_EMAIL`, with Reply-To set to the visitor. Every email, including password links to the admin, is sent from the support mailbox (Hostinger, `smtp.hostinger.com`, port 465). The admin account itself signs in with the ICF official address.
 
@@ -96,10 +98,11 @@ Errors always look like `{ "error": { "code", "message", "fields"? } }`, where `
 | `GET /api/admin/registrations`, `GET .../:id`, `POST .../:id/cancel` | Registrations |
 | `GET /api/admin/payments`, `GET .../:id`, `PATCH .../:id/status` | Payments |
 | `GET /api/admin/email-templates`, `PUT .../:id`, `GET /api/admin/email-notifications` | Email templates and records |
+| `POST /api/admin/email-templates/:id/test` | Sends the template as typed to the signed-in admin, with example values |
 
 ## Connecting the website
 
-One module at a time, checking with the smoke tests after each. Page layouts do not change. **Steps 1 to 3, 5, 6 and 9 are done**, with the venue part of step 4 and the dashboard and reports in step 10.
+One module at a time, checking with the smoke tests after each. Page layouts do not change. **Steps 1 to 10 are done.** Step 11 is partly done: the seed still loads the email templates and the sample conferences from `src/data/*.sample.ts`.
 
 To run the website locally, start the API (`npm run dev` in `server/`) and then the website (`npm run dev` in the main folder). On the live site, `/api` must lead to the API server.
 
@@ -111,8 +114,8 @@ To run the website locally, start the API (`npm run dev` in `server/`) and then 
 | 4. Event pages | `EventSiteLayout`, `ConferenceDetailsPage`, `ConferenceSections`, `ProgrammePage`, `VenuePage` | Show the conference's own description, highlights, programme and venue |
 | 5. Registration | `RegistrationPage` | Fees and deadlines from the API; submit; show the reference. The bank transfer details are added once ICF supplies them |
 | 6. Admin sign-in | `LoginPage`, `AdminLayout` | Real sign-in and sign-out; pages need a session |
-| 7. Admin conferences | `AdminData`, `ConferenceFormPage`, `ConferencesPage`, `BulkUploadDialog`, `bulkImport` | Save to the API. The fee table inputs are not yet part of the form's values |
-| 8. Admin content | `ContentPage` | Most fields are uncontrolled, so they need form state before they can be saved |
+| 7. Admin conferences | `AdminData`, `ConferenceFormPage`, `ConferencesPage`, `BulkUploadDialog`, `bulkImport` | Save to the API, including each conference's fees. Conferences loaded by `--sample` show a "Sample" label |
+| 8. Admin content | `ContentPage` | About and Venue save to the conference; Highlights, Programme and SEO save as page sections with a Draft or Published status |
 | 9. Admin registrations, payments | `RegistrationsPage`, `PaymentsPage` | API lists; "Mark received" saves |
 | 10. Admin overview | `DashboardPage`, `ReportsPage`, `EmailsPage` | API data, with totals from the summary endpoint |
 | 11. Clean-up | `src/data/*.sample.ts`, `scripts/smoke-test.mjs` | Move what the seed needs, remove the rest; run the smoke tests against the API |
@@ -120,6 +123,5 @@ To run the website locally, start the API (`npm run dev` in `server/`) and then 
 ## Not included
 
 - Payment gateway, CCAvenue and automatic payment checks: outside the agreed scope.
-- Sending emails to participants: notifications are recorded as "Queued" only, until an email provider is chosen.
-- File uploads (conference images, gallery photographs, programme PDF, paper files): they need a file storage service.
-- Contact, enquiry, subscription, brochure and paper submission forms: not in the Phase 2 table list, so they stay as demonstrations for now.
+- File uploads (conference images, gallery photographs, programme PDF): they need a file storage service. Paper files are not stored either: they are attached to the email sent to the support inbox.
+- The conference reminder and enquiry acknowledgement templates: they can be edited, but nothing sends them yet.

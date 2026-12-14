@@ -6,7 +6,7 @@ import type { Registration } from '../repositories/registrationRepository.js';
 import { conflict, invalid, notFound } from '../utils/errors.js';
 import { paged } from '../validation/common.js';
 import type { RegistrationInput, RegistrationListQuery } from '../validation/registrations.js';
-import { queueForRegistration } from './emailService.js';
+import { queueForRegistration, sendQueuedEmails } from './emailService.js';
 import { canSendEmail, details, sendToSupport } from './mailer.js';
 
 const fieldError = (field: string, message: string) => invalid(message, { [field]: message });
@@ -44,6 +44,7 @@ export async function register(input: RegistrationInput) {
     return registration;
   });
 
+  void sendQueuedEmails();
   alertSupport(saved);
   const { ref, status, amount, currency, category, period, conferenceAcronym } = saved;
   return { reference: ref, status, amount, currency, category, period, conferenceAcronym };

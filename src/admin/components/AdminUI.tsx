@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, CircleDashed, Clock3, RotateCcw, XCircle, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Clock3, RotateCcw, XCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export function AdminPageHeader({ title, intro, actions }: { title: string; intro?: string; actions?: ReactNode }) {
@@ -46,15 +46,14 @@ export function StatCard({ label, value, note, icon: Icon }: { label: string; va
 const statusMap: Record<string, { icon: LucideIcon; cls: string }> = {
   Successful: { icon: CheckCircle2, cls: 'bg-success/10 text-success' },
   Confirmed: { icon: CheckCircle2, cls: 'bg-success/10 text-success' },
-  Delivered: { icon: CheckCircle2, cls: 'bg-success/10 text-success' },
+  Sent: { icon: CheckCircle2, cls: 'bg-success/10 text-success' },
   Published: { icon: CheckCircle2, cls: 'bg-success/10 text-success' },
   Pending: { icon: Clock3, cls: 'bg-warning/10 text-warning' },
   'Awaiting payment': { icon: Clock3, cls: 'bg-warning/10 text-warning' },
-  Scheduled: { icon: Clock3, cls: 'bg-globe-100 text-globe-700' },
+  Queued: { icon: Clock3, cls: 'bg-globe-100 text-globe-700' },
   Draft: { icon: CircleDashed, cls: 'bg-navy-50 text-navy-800' },
   Completed: { icon: CheckCircle2, cls: 'bg-navy-50 text-navy-800' },
   Failed: { icon: XCircle, cls: 'bg-danger/10 text-danger' },
-  Bounced: { icon: AlertTriangle, cls: 'bg-danger/10 text-danger' },
   Cancelled: { icon: XCircle, cls: 'bg-danger/10 text-danger' },
   Refunded: { icon: RotateCcw, cls: 'bg-navy-50 text-navy-800' },
 };

@@ -306,8 +306,17 @@ test('email notifications are recorded from the templates', async () => {
   const { items } = (await call('GET', '/api/admin/email-notifications')).body;
   assert.equal(items.filter((n: any) => n.template === 'Registration confirmation').length, 3);
   const received = items.find((n: any) => n.template === 'Payment confirmation');
-  assert.equal(received.status, 'Queued');
   assert.match(received.subject, /^Payment received for ICF-R-\d+$/);
+
+  const mails = await mailTo('listener@example.org', 4);
+  assert.equal(mails.filter((m) => /Subject: Your registration for ICAT-99 is received/.test(m)).length, 3, 'a confirmation for each registration');
+  assert.ok(mails.some((m) => /Subject: Payment received for ICF-R-/.test(m)), 'payment confirmation');
+  const statuses = () => db.query<{ status: string }>('SELECT DISTINCT status FROM email_notifications').then((r) => r.rows.map((x) => x.status));
+  for (let i = 0; i < 100 && (await statuses()).join() !== 'Sent'; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(await statuses(), ['Sent']);
+
+  assert.equal((await call('POST', '/api/admin/email-templates/reg-confirmation/test', { subject: 'Hello {{participant_name}}', body: 'Ref {{registration_ref}}', enabled: true })).status, 204);
+  assert.match((await mailTo(ADMIN.email, 1))[0], /Subject: \[Test\] Hello Example Participant/);
 
   const t = { subject: 'New subject', body: 'New body', enabled: false };
   assert.equal((await call('PUT', '/api/admin/email-templates/reg-confirmation', t)).body.enabled, false);
@@ -332,7 +341,7 @@ test('a forgotten password is reset with an emailed link that works once', async
   const forgot = (email: string) => call('POST', '/api/admin/password/forgot', { email });
   assert.equal((await forgot('nobody@example.org')).status, 204, 'same reply for an unknown account');
   assert.equal((await forgot(ADMIN.email)).status, 204);
-  const [mail] = await mailTo(ADMIN.email, 1);
+  const [mail] = (await mailTo(ADMIN.email, 2)).slice(1);
   assert.ok(!inbox.some((m) => m.to === 'nobody@example.org'), 'no email to an unknown account');
   const token = mail.match(/http:\/\/localhost:5173\/admin\/reset-password#token=([\w-]+)/)![1];
 
@@ -347,7 +356,7 @@ test('a forgotten password is reset with an emailed link that works once', async
   cookie = fresh.headers.get('set-cookie')!.split(';')[0];
 
   await forgot(ADMIN.email);
-  const second = (await mailTo(ADMIN.email, 2))[1];
+  const second = (await mailTo(ADMIN.email, 3))[2];
   await db.query("UPDATE admin_password_resets SET expires_at = now() - interval '1 minute'");
   assert.equal((await reset(second.match(/token=([\w-]+)/)![1])).status, 400, 'expired link');
 });

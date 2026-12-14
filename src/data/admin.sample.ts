@@ -1,4 +1,4 @@
-/** Email templates (loaded into the database by the seed) and sample entries for the admin email page. */
+/** The standard email templates, loaded into the database by the seed. Admins edit them under Email notifications. */
 export interface EmailTemplate {
   id: string;
   name: string;
@@ -41,12 +41,4 @@ export const emailTemplates: EmailTemplate[] = [
     body: 'Dear {{participant_name}},\n\nThank you for contacting the International Conference Forum (ICF). Our team will respond as soon as possible.\n\nKind regards,\nICF Team',
     enabled: false,
   },
-];
-
-export const emailLog = [
-  { id: 1, template: 'Registration confirmation', to: 'participant1@example.edu', date: '2026-11-02 10:14', status: 'Delivered' },
-  { id: 2, template: 'Payment confirmation', to: 'participant2@example.edu', date: '2026-11-02 09:41', status: 'Delivered' },
-  { id: 3, template: 'Registration confirmation', to: 'participant3@example.edu', date: '2026-11-01 17:03', status: 'Bounced' },
-  { id: 4, template: 'Conference reminder', to: '27 participants (ICICGB-26)', date: '2026-11-01 08:00', status: 'Scheduled' },
-  { id: 5, template: 'Payment confirmation', to: 'participant4@example.edu', date: '2026-10-31 15:22', status: 'Delivered' },
 ];

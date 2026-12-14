@@ -4,7 +4,7 @@ import * as registrations from '../repositories/registrationRepository.js';
 import { conflict, notFound } from '../utils/errors.js';
 import { paged } from '../validation/common.js';
 import type { PaymentListQuery, PaymentStatusInput } from '../validation/registrations.js';
-import { queueForRegistration } from './emailService.js';
+import { queueForRegistration, sendQueuedEmails } from './emailService.js';
 
 /** Status changes an admin may make. "Pending" again undoes a mistake. */
 const allowed: Record<payments.PaymentStatus, payments.PaymentStatus[]> = {
@@ -46,5 +46,6 @@ export async function changeStatus(id: string, input: PaymentStatusInput, adminI
     await registrations.setStatus(db, registration.id, registrationStatus[input.status]);
     if (input.status === 'Successful') await queueForRegistration(db, 'payment-received', registration);
   });
+  void sendQueuedEmails();
   return get(id);
 }

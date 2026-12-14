@@ -42,4 +42,5 @@ adminRoutes.patch('/payments/:id/status', controller.changePaymentStatus);
 
 adminRoutes.get('/email-templates', controller.listTemplates);
 adminRoutes.put('/email-templates/:id', controller.updateTemplate);
+adminRoutes.post('/email-templates/:id/test', controller.sendTestEmail);
 adminRoutes.get('/email-notifications', controller.listNotifications);

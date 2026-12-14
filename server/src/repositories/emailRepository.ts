@@ -36,6 +36,22 @@ export async function queue(db: Db, n: { templateId: string; registrationId: str
   ]);
 }
 
+export async function nextQueued(db: Db, limit: number) {
+  const { rows } = await db.query<{ id: string; recipient: string; subject: string; body: string }>(
+    "SELECT id, recipient, subject, body FROM email_notifications WHERE status = 'Queued' ORDER BY id LIMIT $1",
+    [limit],
+  );
+  return rows;
+}
+
+export async function markSent(db: Db, id: string) {
+  await db.query("UPDATE email_notifications SET status = 'Sent', sent_at = now(), error = NULL WHERE id = $1", [id]);
+}
+
+export async function markFailed(db: Db, id: string, error: string) {
+  await db.query("UPDATE email_notifications SET status = 'Failed', error = $2 WHERE id = $1", [id, error.slice(0, 500)]);
+}
+
 export async function listNotifications(db: Db, page: number, pageSize: number) {
   const count = await db.query<{ total: number }>('SELECT count(*)::int AS total FROM email_notifications');
   const { rows } = await db.query(

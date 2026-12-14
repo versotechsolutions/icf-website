@@ -15,8 +15,11 @@ const transport = env.SMTP_HOST
     })
   : null;
 
+/** True when an email account is set up in .env. */
+export const hasEmailAccount = Boolean(transport);
+
 /** Without an email account, development prints emails in the terminal; a live server cannot send any. */
-export const canSendEmail = Boolean(transport) || env.NODE_ENV !== 'production';
+export const canSendEmail = hasEmailAccount || env.NODE_ENV !== 'production';
 
 interface Message {
   to: string;

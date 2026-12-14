@@ -89,6 +89,11 @@ export const updateTemplate: RequestHandler = async (req, res) => {
   res.json(await emails.updateTemplate(templateParam.parse(req.params).id, templateInput.parse(req.body)));
 };
 
+export const sendTestEmail: RequestHandler = async (req, res) => {
+  await emails.sendTest(templateParam.parse(req.params).id, templateInput.parse(req.body), currentAdmin(res).email);
+  res.status(204).end();
+};
+
 export const listNotifications: RequestHandler = async (req, res) => {
   const { page, pageSize } = notificationQuery.parse(req.query);
   res.json(await emails.listNotifications(page, pageSize));

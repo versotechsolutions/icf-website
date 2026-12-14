@@ -1,6 +1,7 @@
 import { Coffee, Mic2, Sparkles } from 'lucide-react';
 import { agendaHighlights, agendaIntro, schedule, scheduleIntro } from '@/data/content';
 import { usePageMeta } from '@/hooks/usePageMeta';
+import { useEventSite } from '@/hooks/useEventSite';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EventInfoLayout } from '@/layouts/EventInfoLayout';
 import { Notice } from '@/components/ui/Notice';
@@ -14,6 +15,8 @@ const kindStyle = {
 
 export default function ProgrammePage() {
   usePageMeta('Programme', 'ICF conference agenda: key agenda highlights and the indicative day schedule.');
+  // On an event site, the programme published for that conference in ICF Admin.
+  const programme = useEventSite()?.conference.content?.programme;
   return (
     <>
       <PageHeader title="Conference programme" crumbs={[{ label: 'Conference information' }, { label: 'Programme' }]} intro={agendaIntro[0]} />
@@ -23,10 +26,10 @@ export default function ProgrammePage() {
             Conference agenda
           </h2>
           <span className="rule-gold mt-4" aria-hidden />
-          <p className="mt-6 max-w-[66ch] leading-relaxed text-ink/90">{agendaIntro[1]}</p>
+          <p className="mt-6 max-w-[66ch] leading-relaxed text-ink/90">{programme?.intro || agendaIntro[1]}</p>
           <h3 className="mt-10 text-h3">Key agenda highlights</h3>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-            {agendaHighlights.map((a) => (
+            {(programme?.highlights ?? agendaHighlights).map((a) => (
               <li key={a} className="flex items-center gap-3 rounded-[var(--radius-md)] bg-mist px-4 py-3.5 font-semibold text-navy-900">
                 <span className="size-2 shrink-0 rotate-45 bg-gold-500" aria-hidden />
                 {a}

@@ -20,9 +20,6 @@ export const adminNav = [
   { to: '/admin/content', label: 'Conference content', icon: FileEdit },
 ];
 
-/** Modules that do not save to the API yet. */
-const notSaved = /^\/admin\/(conferences|emails|content)/;
-
 function Sidebar({ onNavigate, onChangePassword }: { onNavigate?: () => void; onChangePassword: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -132,11 +129,6 @@ export default function AdminLayout() {
                 <button onClick={() => setOpen(true)} className="rounded p-2 text-navy-900 hover:bg-mist lg:hidden" aria-label="Open navigation">
                   <Menu className="size-5" />
                 </button>
-                {notSaved.test(pathname) && (
-                  <span className="rounded-full border border-dashed border-gold-500/70 bg-gold-50 px-3 py-1 text-xs font-semibold text-gold-700">
-                    Changes are not saved yet
-                  </span>
-                )}
               </div>
               <div className="flex items-center gap-3">
                 <span className="hidden text-right text-sm leading-tight sm:block">

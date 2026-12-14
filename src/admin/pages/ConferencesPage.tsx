@@ -6,25 +6,58 @@ import { topicBySlug } from '@/data/topics';
 import { formatDateRange } from '@/utils/format';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { LoadError } from '@/components/ui/LoadError';
+import { ApiError } from '@/services/api';
+import type { AdminConference } from '@/services/admin';
 import { AdminPageHeader, Panel, SegmentedFilter, StatusBadge, Table, td, th } from '../components/AdminUI';
 import { useToast } from '../components/Toast';
-import { useAdminData, type AdminConference } from '../AdminData';
+import { useAdminData } from '../AdminData';
+import { FormError } from '../components/AuthLayout';
 import { BulkUploadDialog } from '../components/BulkUploadDialog';
 
 const statuses = ['All', 'Published', 'Draft', 'Pending', 'Completed'] as const;
 
 export default function ConferencesPage() {
   const toast = useToast();
-  const { conferences: rows, removeConference } = useAdminData();
+  const { conferences, failed, retry, removeConference } = useAdminData();
+  const rows = useMemo(() => conferences ?? [], [conferences]);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<(typeof statuses)[number]>('All');
   const [confirm, setConfirm] = useState<AdminConference | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return rows.filter((c) => (status === 'All' || c.status === status) && (!s || `${c.title} ${c.acronym} ${c.city}`.toLowerCase().includes(s)));
   }, [rows, q, status]);
+
+  const closeConfirm = () => {
+    setConfirm(null);
+    setDeleteError('');
+  };
+  const remove = async (c: AdminConference) => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await removeConference(c.id);
+      toast(`${c.acronym} deleted.`);
+      closeConfirm();
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError && err.status === 409
+          ? `${c.acronym} has registrations, so it cannot be deleted. Set its status to Completed instead.`
+          : err instanceof ApiError
+            ? err.message
+            : 'The conference could not be deleted. Check your internet connection and try again.',
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (failed) return <LoadError onRetry={retry} />;
 
   return (
     <>
@@ -71,7 +104,7 @@ export default function ConferencesPage() {
                   <span className="flex items-center gap-1.5 font-semibold text-navy-900">
                     {c.acronym}
                     {c.featured && <Star aria-label="Featured" className="size-3.5 fill-gold-400 text-gold-500" />}
-                    {c.addedInSession && <span className="rounded bg-globe-100 px-1.5 py-0.5 text-[0.7rem] font-semibold text-globe-700">New</span>}
+                    {c.isSample && <span className="rounded bg-gold-300/40 px-1.5 py-0.5 text-[0.7rem] font-semibold text-gold-700">Sample</span>}
                   </span>
                   <span className="block max-w-xs truncate text-xs text-muted">{c.title}</span>
                 </td>
@@ -98,7 +131,7 @@ export default function ConferencesPage() {
             {list.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-12 text-center text-muted">
-                  No conferences match. Change the status filter or search term.
+                  {conferences ? 'No conferences match. Change the status filter or search term.' : 'Loading conferences…'}
                 </td>
               </tr>
             )}
@@ -109,23 +142,17 @@ export default function ConferencesPage() {
         Showing {list.length} of {rows.length} conferences.
       </p>
 
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} title="Delete conference?">
+      <Modal open={!!confirm} onClose={closeConfirm} title="Delete conference?">
         <p>
-          <strong className="text-navy-900">{confirm?.acronym}</strong> and its page content will be removed from the website. Registrations already received are kept.
+          <strong className="text-navy-900">{confirm?.acronym}</strong> and its page content will be removed from the website. A conference that already has registrations cannot be deleted.
         </p>
+        {deleteError && <div className="mt-4"><FormError>{deleteError}</FormError></div>}
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirm(null)}>
+          <Button variant="secondary" onClick={closeConfirm}>
             Keep conference
           </Button>
-          <Button
-            className="!bg-danger hover:!bg-danger/90"
-            onClick={() => {
-              removeConference(confirm!.id);
-              toast(`${confirm!.acronym} deleted for this session (not saved yet).`);
-              setConfirm(null);
-            }}
-          >
-            Delete conference
+          <Button className="!bg-danger hover:!bg-danger/90" disabled={deleting} onClick={() => remove(confirm!)}>
+            {deleting ? 'Deleting…' : 'Delete conference'}
           </Button>
         </div>
       </Modal>

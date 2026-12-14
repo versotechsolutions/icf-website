@@ -4,7 +4,7 @@ import { agendaHighlights } from '@/data/content';
 import { countryByCode } from '@/data/countries';
 import { topicBySlug } from '@/data/topics';
 import { useEventSite, useSitePath } from '@/hooks/useEventSite';
-import { usePageMeta } from '@/hooks/usePageMeta';
+import { usePageMeta, useSeoTags } from '@/hooks/usePageMeta';
 import { Container } from '@/components/ui/Container';
 import { QuickLinks } from '@/components/conference/QuickLinks';
 import { AboutConferenceSection, HighlightsSection, RegistrationInfoSection } from '@/components/conference/ConferenceSections';
@@ -23,7 +23,10 @@ const sections = [
 export default function ConferenceDetailsPage() {
   const { conference: conf } = useEventSite()!;
   const sitePath = useSitePath();
-  usePageMeta(`${conf.title} (${conf.acronym})`, `${conf.title}: about the conference, highlights, registration, programme and venue.`);
+  const seo = conf.content?.seo;
+  usePageMeta(seo?.metaTitle || `${conf.title} (${conf.acronym})`, seo?.metaDescription || `${conf.title}: about the conference, highlights, registration, programme and venue.`);
+  useSeoTags(seo);
+  const programme = conf.content?.programme;
 
   const country = countryByCode(conf.countryCode);
   const topic = topicBySlug(conf.topicSlug);
@@ -44,7 +47,7 @@ export default function ConferenceDetailsPage() {
       <Container className="grid gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:gap-14">
         <div className="min-w-0 space-y-16">
           <AboutConferenceSection conference={conf} />
-          <HighlightsSection />
+          <HighlightsSection conference={conf} />
           <RegistrationInfoSection />
 
           <section id="programme" aria-labelledby="prog-h">
@@ -52,9 +55,9 @@ export default function ConferenceDetailsPage() {
               Programme
             </h2>
             <span className="rule-gold mt-4" aria-hidden />
-            <p className="mt-6 max-w-[62ch] text-muted">The detailed schedule for this conference will be published by ICF. Each ICF conference agenda typically includes:</p>
+            <p className="mt-6 max-w-[62ch] text-muted">{programme?.intro || 'The detailed schedule for this conference will be published by ICF. Each ICF conference agenda typically includes:'}</p>
             <ol className="mt-5 grid gap-3 sm:grid-cols-2">
-              {agendaHighlights.map((a, i) => (
+              {(programme?.highlights ?? agendaHighlights).map((a, i) => (
                 <li key={a} className="flex items-baseline gap-3 rounded-[var(--radius-md)] border border-rule px-4 py-3">
                   <span className="font-serif font-semibold text-gold-700 tabular-nums">{i + 1}</span>
                   {a}

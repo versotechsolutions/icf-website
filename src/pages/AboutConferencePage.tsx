@@ -15,7 +15,7 @@ export default function AboutConferencePage() {
       <EventInfoLayout>
         <div className="space-y-16">
           <AboutConferenceSection conference={conference} />
-          <HighlightsSection />
+          <HighlightsSection conference={conference} />
           <RegistrationInfoSection />
           <ContactBlock closing="" showWebsite={false} />
         </div>

@@ -2,7 +2,9 @@ import { Fragment, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileSpreadsheet, FileDown, Loader2, Upload, XCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { ApiError } from '@/services/api';
 import { useAdminData } from '../AdminData';
+import { FormError } from './AuthLayout';
 import { MAX_RECORDS, downloadTemplate, parseConferenceFile, type ParsedRow } from '../bulkImport';
 import { useToast } from './Toast';
 import { cn } from '@/utils/cn';
@@ -11,17 +13,19 @@ type Step = 'choose' | 'reading' | 'preview' | 'done';
 
 /**
  * Excel bulk upload: download template → choose file → preview with validation →
- * confirm or cancel → import summary. Records go into this session's list.
+ * confirm or cancel → import summary. The valid records are saved together: if the API refuses one, none is saved.
  */
 export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
-  const { conferences, addConferences } = useAdminData();
+  const { conferences = [], addConferences } = useAdminData();
   const inputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('choose');
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [templateBusy, setTemplateBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState('');
 
   const valid = rows.filter((r) => r.conference);
   const rejected = rows.filter((r) => !r.conference);
@@ -31,6 +35,7 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
     setFileName('');
     setFileError('');
     setRows([]);
+    setImportError('');
     if (inputRef.current) inputRef.current.value = '';
   };
   const close = () => {
@@ -54,10 +59,22 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
     setStep('preview');
   };
 
-  const confirmImport = () => {
-    addConferences(valid.map((r) => r.conference!));
-    toast(`${valid.length} conference${valid.length === 1 ? '' : 's'} imported for this session (not saved yet).`);
-    setStep('done');
+  const confirmImport = async () => {
+    setImporting(true);
+    setImportError('');
+    try {
+      await addConferences(valid.map((r) => r.conference!));
+      toast(`${valid.length} conference${valid.length === 1 ? '' : 's'} imported.`);
+      setStep('done');
+    } catch (err) {
+      setImportError(
+        err instanceof ApiError
+          ? `Nothing was imported. ${err.message}${Object.keys(err.fields).length ? ` (${Object.values(err.fields)[0]})` : ''}`
+          : 'Nothing was imported. Check your internet connection and try again.',
+      );
+    } finally {
+      setImporting(false);
+    }
   };
 
   const title = step === 'preview' ? 'Check the records before importing' : step === 'done' ? 'Import summary' : 'Bulk upload conferences';
@@ -146,6 +163,7 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
             .
           </p>
           <PreviewTable rows={rows} />
+          {importError && <div className="mt-4"><FormError>{importError}</FormError></div>}
           <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-rule pt-4">
             <Button variant="secondary" onClick={reset}>
               <Upload aria-hidden className="size-4" /> Choose another file
@@ -153,8 +171,8 @@ export function BulkUploadDialog({ open, onClose }: { open: boolean; onClose: ()
             <Button variant="secondary" onClick={close}>
               Cancel import
             </Button>
-            <Button onClick={confirmImport} disabled={!valid.length}>
-              {valid.length ? `Import ${valid.length} conference${valid.length === 1 ? '' : 's'}` : 'Nothing to import'}
+            <Button onClick={confirmImport} disabled={!valid.length || importing}>
+              {importing ? 'Importing…' : valid.length ? `Import ${valid.length} conference${valid.length === 1 ? '' : 's'}` : 'Nothing to import'}
             </Button>
           </div>
         </div>

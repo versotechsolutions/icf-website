@@ -44,6 +44,28 @@ export interface Conference {
   /** One address line per row. */
   venueAddress?: string | null;
   venueStatus?: 'Tentative' | 'Confirmed';
+  venueMapUrl?: string | null;
+  aboutTitle?: string;
+  /** "About the conference" text; paragraphs are separated by a blank line. */
+  description?: string;
+  /** Page sections published in ICF Admin > Conference content. */
+  content?: ConferenceContent;
+}
+
+export interface ConferenceContent {
+  highlights?: { items: LabelledText[] };
+  programme?: { intro: string | null; highlights: string[] };
+  seo?: ConferenceSeo;
+}
+
+export interface ConferenceSeo {
+  metaTitle: string | null;
+  metaDescription: string | null;
+  metaKeywords: string | null;
+  ogTitle: string | null;
+  canonicalUrl: string | null;
+  robots: 'index, follow' | 'noindex, nofollow';
+  twitterCard: 'summary_large_image' | 'summary';
 }
 
 /** Filter options and counts based on the conferences currently listed. */

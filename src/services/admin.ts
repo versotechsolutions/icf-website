@@ -1,6 +1,6 @@
 /** Admin requests. The session is an HttpOnly cookie, so the browser sends it by itself. */
-import { ApiError, apiGet, apiPatch, apiPost, apiPut } from '@/services/api';
-import type { Paged } from '@/types';
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/services/api';
+import type { Conference, ConferenceSeo, ConferenceStatus, ConferenceMode, LabelledText, Paged, RegistrationFee } from '@/types';
 
 export interface AdminUser {
   id: string;
@@ -46,6 +46,68 @@ export interface AdminSummary {
   months: { month: string; total: number }[];
 }
 
+/** Every field an admin can set on a conference (the "Add conference" form and the Excel upload). */
+export interface ConferenceInput {
+  title: string;
+  acronym: string;
+  topicSlug: string;
+  eventType: 'Conference' | 'Seminar' | 'Workshop' | 'Symposium';
+  mode: ConferenceMode;
+  countryCode: string;
+  city: string;
+  state: string | null;
+  venueName: string | null;
+  venueAddress: string | null;
+  venueMapUrl: string | null;
+  venueStatus: 'Tentative' | 'Confirmed';
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  timezone: string;
+  aboutTitle: string;
+  description: string;
+  earlyDeadline: string | null;
+  finalDeadline: string | null;
+  submissionDeadline: string | null;
+  tags: string[];
+  status: ConferenceStatus;
+  featured: boolean;
+  /** Left out: a new conference gets the standard ICF fees. */
+  fees?: RegistrationFee[];
+}
+
+export type AdminConference = Conference & Omit<ConferenceInput, 'fees'> & { featured: boolean; isSample: boolean };
+
+export interface ContentSections {
+  highlights: { items: LabelledText[] };
+  programme: { intro: string | null; highlights: string[] };
+  seo: ConferenceSeo;
+}
+export type ContentSection = keyof ContentSections;
+export interface SavedSection {
+  section: ContentSection;
+  content: ContentSections[ContentSection];
+  status: 'Draft' | 'Published';
+}
+
+export interface EmailTemplate {
+  id: string;
+  name: string;
+  trigger: string;
+  subject: string;
+  body: string;
+  enabled: boolean;
+}
+
+export interface EmailNotification {
+  id: string;
+  template: string | null;
+  to: string;
+  subject: string;
+  status: 'Queued' | 'Sent' | 'Failed';
+  createdAt: string;
+}
+
 export type RegistrationFilters = { keyword?: string; conference?: string; category?: string; status?: string };
 export type PaymentFilters = { conference?: string; status?: string; region?: string };
 type Page = { page?: number; pageSize?: number };
@@ -73,6 +135,24 @@ export const listRegistrations = (q: RegistrationFilters & Page) => signedIn(api
 export const listPayments = (q: PaymentFilters & Page) => signedIn(apiGet<Paged<AdminPayment>>('/admin/payments', q));
 export const markPaymentReceived = (id: string) => signedIn(apiPatch<AdminPayment>(`/admin/payments/${id}/status`, { status: 'Successful' }));
 
+const listConferences = (q: Page) => signedIn(apiGet<Paged<AdminConference>>('/admin/conferences', q));
+export const getConference = (id: string) => signedIn(apiGet<AdminConference>(`/admin/conferences/${id}`));
+export const createConference = (input: ConferenceInput) => signedIn(apiPost<AdminConference>('/admin/conferences', input));
+/** All or nothing: one rejected conference cancels the whole upload. */
+export const createConferences = (conferences: ConferenceInput[]) => signedIn(apiPost<AdminConference[]>('/admin/conferences/bulk', { conferences }));
+export const updateConference = (id: string, changes: Partial<ConferenceInput>) => signedIn(apiPatch<AdminConference>(`/admin/conferences/${id}`, changes));
+export const deleteConference = (id: string) => signedIn(apiDelete<void>(`/admin/conferences/${id}`));
+
+export const listContent = (conferenceId: string) => signedIn(apiGet<SavedSection[]>(`/admin/conferences/${conferenceId}/content`));
+export const saveContent = <S extends ContentSection>(conferenceId: string, section: S, content: ContentSections[S], status: 'Draft' | 'Published') =>
+  signedIn(apiPut<SavedSection[]>(`/admin/conferences/${conferenceId}/content/${section}`, { content, status }));
+
+export const listTemplates = () => signedIn(apiGet<EmailTemplate[]>('/admin/email-templates'));
+export const updateTemplate = (t: EmailTemplate) => signedIn(apiPut<EmailTemplate>(`/admin/email-templates/${t.id}`, { subject: t.subject, body: t.body, enabled: t.enabled }));
+/** Sends the template as typed (saved or not) to the signed-in admin, with example values. */
+export const sendTestEmail = (t: EmailTemplate) => signedIn(apiPost<void>(`/admin/email-templates/${t.id}/test`, { subject: t.subject, body: t.body, enabled: t.enabled }));
+export const listNotifications = (q: Page) => signedIn(apiGet<Paged<EmailNotification>>('/admin/email-notifications', q));
+
 /** Every row of a list, for CSV downloads. */
 async function allPages<T>(list: (page: Page) => Promise<Paged<T>>): Promise<T[]> {
   const rows: T[] = [];
@@ -85,3 +165,4 @@ async function allPages<T>(list: (page: Page) => Promise<Paged<T>>): Promise<T[]
 }
 export const allRegistrations = (q: RegistrationFilters = {}) => allPages((page) => listRegistrations({ ...q, ...page }));
 export const allPayments = (q: PaymentFilters = {}) => allPages((page) => listPayments({ ...q, ...page }));
+export const allConferences = () => allPages(listConferences);
