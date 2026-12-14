@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, CreditCard, Info } from 'lucide-react';
+import { CheckCircle2, CreditCard, Info, Loader2 } from 'lucide-react';
 import { registrationCategoriesIntro, registrationFees, registrationInfo, registrationIntro, registrationRules, registrationSteps } from '@/data/content';
 import { site } from '@/data/site';
 import { listAllConferences } from '@/services/conferences';
+import { ApiError } from '@/services/api';
+import { submitRegistration, type RegistrationReceipt } from '@/services/registrations';
 import { useLoad } from '@/hooks/useLoad';
 import { useEventSite } from '@/hooks/useEventSite';
 import { usePageMeta } from '@/hooks/usePageMeta';
@@ -26,6 +28,9 @@ const presentingCategories = ['Author Presentation', 'Virtual Keynote Speaker Re
 const periodLabel = { pre: 'Pre-enrolment', standard: 'Standard participation' } as const;
 type Period = keyof typeof periodLabel;
 const usd = (amount: number) => `USD ${amount.toFixed(2)}`;
+
+/** The conference's own fees, or the standard ICF fees until one is chosen. */
+const feesOf = (conf: Conference | undefined) => conf?.fees ?? registrationFees;
 
 /** Whether a fee period's deadline has passed for the given conference. */
 const isClosed = (conf: Conference | undefined, p: Period) => !!conf?.registrationDeadlines && isPastDay(conf.registrationDeadlines[p]);
@@ -59,7 +64,7 @@ function FeeTable({ conf, selected, period, onPick }: { conf?: Conference; selec
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
-            {registrationFees.map((f) => {
+            {feesOf(conf).map((f) => {
               const rowSel = f.category === selected;
               const cell = (p: Period, amount: number) => {
                 const closed = isClosed(conf, p);
@@ -101,7 +106,9 @@ function FeeTable({ conf, selected, period, onPick }: { conf?: Conference; selec
 export default function RegistrationPage() {
   usePageMeta('Registration', 'Register for an International Conference Forum (ICF) conference: categories, fees in USD and registration steps.');
   const { data: listed, failed, retry } = useLoad(listAllConferences);
-  const [done, setDone] = useState(false);
+  const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   // "Join as Attendee" on the event banner links here with ?category=attendee to preselect the Listener / Attendee fee.
   const [params] = useSearchParams();
@@ -132,23 +139,49 @@ export default function RegistrationPage() {
     },
   );
 
-  const fee = registrationFees.find((f) => f.category === form.values.category);
-  const amount = fee ? (form.values.period === 'pre' ? fee.preEnrolment : fee.standard) : null;
   const pick = (c: string, p: Period) => {
     form.set('category', c);
     form.set('period', p);
   };
   const selectedConf = findConf(form.values.conference);
+  const fees = feesOf(selectedConf);
+  const fee = fees.find((f) => f.category === form.values.category);
+  const amount = fee ? (form.values.period === 'pre' ? fee.preEnrolment : fee.standard) : null;
+
+  const submit = form.handleSubmit(async ({ conference, period, consent, ...v }) => {
+    setSending(true);
+    setSendError('');
+    try {
+      setReceipt(
+        await submitRegistration({ ...v, conferenceSlug: conference, feePeriod: period === 'pre' ? 'Pre-enrolment' : 'Standard', consent: consent === 'true' }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const { conferenceSlug, feePeriod, ...fields } = err.fields;
+        form.reject({ ...fields, ...(conferenceSlug && { conference: conferenceSlug }), ...(feePeriod && { period: feePeriod }) });
+        setSendError(err.message);
+      } else {
+        setSendError('Your registration could not be sent. Check your internet connection and try again.');
+      }
+    } finally {
+      setSending(false);
+    }
+  });
 
   const formBody = (
     <>
-      {done ? (
+      {receipt ? (
         <div role="status" className={cn(!eventConf && 'mt-8', 'rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8')}>
           <CheckCircle2 aria-hidden className="size-9 text-success" />
-          <h3 className="mt-4 text-h3">Registration details checked</h3>
+          <h3 className="mt-4 text-h3">Registration received</h3>
           <p className="mt-2 max-w-[60ch] text-ink/85">
-            Thank you, {form.values.fullName}. Your registration as {form.values.category} ({amount !== null && formatUsd(amount)}) is not complete yet. To complete it and receive the bank transfer details, please email{' '}
-            <SupportEmail /> or call{' '}
+            Thank you, {form.values.fullName}. Your registration for {receipt.conferenceAcronym} as {receipt.category} has been saved and is awaiting payment of {formatUsd(receipt.amount)}.
+          </p>
+          <p className="mt-3 text-ink/85">
+            Your registration reference is <strong className="whitespace-nowrap text-navy-900">{receipt.reference}</strong>. Please keep it for your records.
+          </p>
+          <p className="mt-3 max-w-[60ch] text-ink/85">
+            Payment is by bank transfer. For the account details, quote your reference when you email <SupportEmail /> or call{' '}
             <a className="link-underline whitespace-nowrap" href={site.contact.phoneHref}>
               {site.contact.phone}
             </a>
@@ -159,14 +192,14 @@ export default function RegistrationPage() {
             className="mt-6"
             onClick={() => {
               form.reset();
-              setDone(false);
+              setReceipt(null);
             }}
           >
             Start a new registration
           </Button>
         </div>
       ) : (
-        <form noValidate onSubmit={form.handleSubmit(() => setDone(true))} className={cn(!eventConf && 'mt-8', 'grid gap-10 xl:grid-cols-[minmax(0,1fr)_17rem]')}>
+        <form noValidate onSubmit={submit} className={cn(!eventConf && 'mt-8', 'grid gap-10 xl:grid-cols-[minmax(0,1fr)_17rem]')}>
           <div className="space-y-10">
             {form.submitted && form.errorCount > 0 && (
               <div role="alert" className="rounded-[var(--radius-md)] border border-danger/40 bg-danger/5 px-4 py-3 text-[0.95rem] text-danger">
@@ -215,7 +248,7 @@ export default function RegistrationPage() {
                 options={conferences.map((c) => ({ value: c.slug, label: `${c.acronym}: ${c.title}` }))}
                 {...form.field('conference')}
               />
-              <SelectField label="Registration category" required placeholder="Choose a category" options={registrationFees.map((f) => f.category)} {...form.field('category')} />
+              <SelectField label="Registration category" required placeholder="Choose a category" options={fees.map((f) => f.category)} {...form.field('category')} />
               <SelectField
                 label="Fee period"
                 required
@@ -247,9 +280,15 @@ export default function RegistrationPage() {
               error={form.errors.consent}
               label="I have read the important notes, including the registration deadlines and payment proof requirements."
             />
+            {sendError && (
+              <p role="alert" className="rounded-[var(--radius-md)] border border-danger/40 bg-danger/5 px-4 py-3 text-[0.95rem] text-danger">
+                {sendError}
+              </p>
+            )}
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" size="lg">
-                Continue to payment
+              <Button type="submit" size="lg" disabled={sending}>
+                {sending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+                {sending ? 'Submitting…' : 'Continue to payment'}
               </Button>
             </div>
           </div>

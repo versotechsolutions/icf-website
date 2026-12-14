@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, Search } from 'lucide-react';
-import { adminRegistrations } from '@/data/admin.sample';
-import { sampleConferences } from '@/data/conferences.sample';
 import { registrationFees } from '@/data/content';
-import { formatUsd } from '@/utils/format';
+import { allRegistrations, getSummary, listRegistrations } from '@/services/admin';
+import { useLoad } from '@/hooks/useLoad';
+import { dayFromTimestamp, formatUsd } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
+import { LoadError } from '@/components/ui/LoadError';
 import { Pagination } from '@/components/ui/Pagination';
 import { AdminPageHeader, Panel, StatusBadge, Table, downloadCsv, td, th } from '../components/AdminUI';
 import { useToast } from '../components/Toast';
@@ -19,26 +20,27 @@ export default function RegistrationsPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
 
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return adminRegistrations.filter(
-      (r) =>
-        (!conf || r.conferenceSlug === conf) &&
-        (!cat || r.category === cat) &&
-        (!status || r.status === status) &&
-        (!s || `${r.ref} ${r.name} ${r.email} ${r.institution}`.toLowerCase().includes(s)),
-    );
-  }, [q, conf, cat, status]);
-  const pages = Math.max(1, Math.ceil(list.length / PAGE));
-  const shown = list.slice((page - 1) * PAGE, page * PAGE);
-  const acronym = (slug: string) => sampleConferences.find((c) => c.slug === slug)?.acronym ?? slug;
+  // Search once typing pauses, rather than on every key.
+  const [keyword, setKeyword] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setKeyword(q.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [q]);
 
-  const exportCsv = () => {
+  const { data: summary } = useLoad(getSummary);
+  const conferences = new Map(summary?.registrations.map((r) => [r.conferenceSlug, r.conferenceAcronym]));
+  const load = useCallback(() => listRegistrations({ keyword, conference: conf, category: cat, status, page, pageSize: PAGE }), [keyword, conf, cat, status, page]);
+  const { data, failed, retry } = useLoad(load);
+  const filtered = keyword || conf || cat || status;
+
+  const exportCsv = async () => {
+    const rows = await allRegistrations({ keyword, conference: conf, category: cat, status }).catch(() => null);
+    if (!rows) return toast('The registrations could not be exported. Try again.');
     downloadCsv(
       'icf-registrations.csv',
-      list.map((r) => ({ Reference: r.ref, Name: r.name, Email: r.email, Country: r.country, Institution: r.institution, Conference: acronym(r.conferenceSlug), Category: r.category, Period: r.period, AmountUSD: r.amount, Status: r.status, Date: r.date })),
+      rows.map((r) => ({ Reference: r.ref, Name: r.name, Email: r.email, Country: r.country, Institution: r.institution, Conference: r.conferenceAcronym, Category: r.category, Period: r.period, AmountUSD: r.amount, Status: r.status, Date: dayFromTimestamp(r.createdAt) })),
     );
-    toast(`Exported ${list.length} registrations to CSV.`);
+    toast(`Exported ${rows.length} registration${rows.length === 1 ? '' : 's'} to CSV.`);
   };
 
   const sel = 'field-input py-2 text-sm';
@@ -61,7 +63,7 @@ export default function RegistrationsPage() {
         </div>
         <select aria-label="Conference" className={sel} value={conf} onChange={(e) => { setConf(e.target.value); setPage(1); }}>
           <option value="">All conferences</option>
-          {Array.from(new Set(adminRegistrations.map((r) => r.conferenceSlug))).map((s) => <option key={s} value={s}>{acronym(s)}</option>)}
+          {Array.from(conferences, ([slug, acronym]) => <option key={slug} value={slug}>{acronym}</option>)}
         </select>
         <select aria-label="Category" className={sel} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}>
           <option value="">All categories</option>
@@ -74,7 +76,8 @@ export default function RegistrationsPage() {
           <option>Cancelled</option>
         </select>
       </div>
-      <Panel bodyClass="p-0">
+      {failed && <LoadError onRetry={retry} />}
+      <Panel bodyClass="p-0" className={failed ? 'hidden' : undefined}>
         <Table caption="Registrations">
           <thead>
             <tr>
@@ -88,11 +91,11 @@ export default function RegistrationsPage() {
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
+            {data?.items.map((r) => (
               <tr key={r.ref} className="hover:bg-mist/60">
                 <td className={`${td} font-semibold text-navy-900`}>
                   {r.ref}
-                  <span className="block text-xs font-normal text-muted tabular-nums">{r.date}</span>
+                  <span className="block text-xs font-normal text-muted tabular-nums">{dayFromTimestamp(r.createdAt)}</span>
                 </td>
                 <td className={td}>
                   {r.name}
@@ -102,7 +105,7 @@ export default function RegistrationsPage() {
                   {r.institution}
                   <span className="block text-xs text-muted">{r.country}</span>
                 </td>
-                <td className={td}>{acronym(r.conferenceSlug)}</td>
+                <td className={td}>{r.conferenceAcronym}</td>
                 <td className={td}>
                   {r.category}
                   <span className="block text-xs text-muted">{r.period}</span>
@@ -111,15 +114,15 @@ export default function RegistrationsPage() {
                 <td className={td}><StatusBadge status={r.status} /></td>
               </tr>
             ))}
-            {shown.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-12 text-center text-muted">No registrations match these filters.</td></tr>
+            {!data?.items.length && (
+              <tr><td colSpan={7} className="px-4 py-12 text-center text-muted">{!data ? 'Loading registrations…' : filtered ? 'No registrations match these filters.' : 'No registrations yet.'}</td></tr>
             )}
           </tbody>
         </Table>
       </Panel>
       <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <p className="text-sm text-muted">{list.length} registrations</p>
-        <Pagination page={page} totalPages={pages} onChange={setPage} />
+        <p className="text-sm text-muted">{data && `${data.total} registration${data.total === 1 ? '' : 's'}`}</p>
+        <Pagination page={page} totalPages={data?.totalPages ?? 1} onChange={setPage} />
       </div>
     </>
   );

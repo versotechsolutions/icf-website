@@ -7,6 +7,15 @@ export const loginInput = z.object({
   remember: z.boolean().default(false),
 });
 
+const newPassword = z.string('Enter a new password.').min(8, 'The password must be at least 8 characters.').max(200, 'Use 200 characters or fewer.');
+
+export const changePasswordInput = z.object({
+  currentPassword: z.string('Enter your current password.').min(1, 'Enter your current password.').max(200),
+  newPassword,
+});
+export const forgotPasswordInput = z.object({ email });
+export const resetPasswordInput = z.object({ token: z.string().max(100), newPassword });
+
 export const templateParam = z.object({ id: z.string().max(60) });
 
 export const templateInput = z.object({

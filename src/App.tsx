@@ -28,6 +28,8 @@ import NotFoundPage from '@/pages/NotFoundPage';
 // The admin area is code-split so public visitors never download it.
 const AdminLayout = lazy(() => import('@/admin/AdminLayout'));
 const AdminLogin = lazy(() => import('@/admin/pages/LoginPage'));
+const AdminForgotPassword = lazy(() => import('@/admin/pages/ForgotPasswordPage'));
+const AdminResetPassword = lazy(() => import('@/admin/pages/ResetPasswordPage'));
 const AdminDashboard = lazy(() => import('@/admin/pages/DashboardPage'));
 const AdminConferences = lazy(() => import('@/admin/pages/ConferencesPage'));
 const AdminConferenceForm = lazy(() => import('@/admin/pages/ConferenceFormPage'));
@@ -90,6 +92,8 @@ export const router = createBrowserRouter([
     ],
   },
   { path: '/admin/login', element: load(<AdminLogin />) },
+  { path: '/admin/forgot-password', element: load(<AdminForgotPassword />) },
+  { path: '/admin/reset-password', element: load(<AdminResetPassword />) },
   {
     path: '/admin',
     element: load(<AdminLayout />),

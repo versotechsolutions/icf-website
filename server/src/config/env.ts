@@ -17,7 +17,15 @@ const databaseUrl = z.string('is required').superRefine((value, ctx) => {
   }
 });
 
-const schema = z.object({
+/** An empty line in .env counts as "not set". */
+const optional = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined);
+
+const schema = z
+  .object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(0).default(4000),
   DATABASE_URL: databaseUrl,
@@ -27,7 +35,16 @@ const schema = z.object({
     .default('http://localhost:5173,http://localhost:4173')
     .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
-});
+  SMTP_HOST: optional,
+  SMTP_PORT: z.coerce.number().int().min(1).default(465),
+  SMTP_USER: optional,
+  SMTP_PASSWORD: optional,
+  EMAIL_FROM: optional,
+})
+  .superRefine((v, ctx) => {
+    if (v.SMTP_HOST && !v.EMAIL_FROM) ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'is required when SMTP_HOST is set' });
+    if (v.SMTP_USER && !v.SMTP_PASSWORD) ctx.addIssue({ code: 'custom', path: ['SMTP_PASSWORD'], message: 'is required when SMTP_USER is set' });
+  });
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {

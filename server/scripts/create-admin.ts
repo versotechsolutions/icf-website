@@ -16,8 +16,8 @@ const password = process.env.ADMIN_PASSWORD ?? randomBytes(12).toString('base64u
 if (!email.success) {
   console.error('Usage: npm run admin:create -- name@example.com "Full name"');
   process.exitCode = 1;
-} else if (password.length < 12) {
-  console.error('ADMIN_PASSWORD must have at least 12 characters.');
+} else if (password.length < 8) {
+  console.error('ADMIN_PASSWORD must have at least 8 characters.');
   process.exitCode = 1;
 } else {
   const passwordHash = await hashPassword(password);

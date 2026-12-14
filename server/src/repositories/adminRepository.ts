@@ -22,7 +22,34 @@ export async function saveAdmin(db: Db, admin: { email: string; name: string; pa
      RETURNING id`,
     [admin.email, admin.name, admin.passwordHash],
   );
-  await db.query('DELETE FROM admin_sessions WHERE admin_id = $1', [rows[0].id]);
+  await endAccess(db, rows[0].id);
+}
+
+/** Signs the admin out everywhere, except the session to keep, and cancels unused reset links. */
+async function endAccess(db: Db, adminId: string, keepSession = '') {
+  await db.query('DELETE FROM admin_sessions WHERE admin_id = $1 AND token_hash <> $2', [adminId, keepSession]);
+  await db.query('DELETE FROM admin_password_resets WHERE admin_id = $1', [adminId]);
+}
+
+export async function setPassword(db: Db, adminId: string, passwordHash: string, keepSession?: string) {
+  await db.query('UPDATE admin_users SET password_hash = $2 WHERE id = $1', [adminId, passwordHash]);
+  await endAccess(db, adminId, keepSession);
+}
+
+export async function saveReset(db: Db, adminId: string, tokenHash: string, expiresAt: Date) {
+  await db.query('DELETE FROM admin_password_resets WHERE expires_at < now()');
+  await db.query('INSERT INTO admin_password_resets (token_hash, admin_id, expires_at) VALUES ($1, $2, $3)', [tokenHash, adminId, expiresAt]);
+}
+
+/** Uses up a reset link. Returns its admin, or undefined when the link is unknown, used or expired. */
+export async function useReset(db: Db, tokenHash: string) {
+  const { rows } = await db.query<{ adminId: string }>(
+    `DELETE FROM admin_password_resets r USING admin_users a
+      WHERE r.token_hash = $1 AND r.expires_at > now() AND a.id = r.admin_id AND a.is_active
+      RETURNING a.id AS "adminId"`,
+    [tokenHash],
+  );
+  return rows.at(0)?.adminId;
 }
 
 export async function startSession(db: Db, adminId: string, tokenHash: string, expiresAt: Date) {

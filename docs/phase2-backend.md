@@ -1,6 +1,6 @@
 # Phase 2: backend and database
 
-The API lives in `server/`, a separate Node.js project beside the website. The public conference lists read from it; the other modules still use the website's own data until they are connected (see [Connecting the website](#connecting-the-website)).
+The API lives in `server/`, a separate Node.js project beside the website. The public conference lists, event details, registration, and the admin sign-in, registrations, payments, dashboard and reports use it; the other modules still use the website's own data until they are connected (see [Connecting the website](#connecting-the-website)).
 
 ## Setup
 
@@ -18,6 +18,10 @@ npm run dev                  # http://localhost:4000/api/health
 ```
 
 For the live database, run `npm run db:seed` without `--sample`. All of these commands are safe to run again. Running `admin:create` for an existing email resets that password and signs the account out.
+
+**Passwords:** a signed-in admin can use Change password in the sidebar. "Forgot password?" on the sign-in page emails a link that works once, for 30 minutes. It needs the `SMTP_` settings and `EMAIL_FROM` in `.env` (see `.env.example`); without them, the email is printed in the API terminal during development, and the live server says that reset by email is not available. Set `NODE_ENV=production` on the live server.
+
+**Website smoke tests:** start the API with `npm run dev:temporary` instead of `npm run dev`. It uses a throwaway database with the sample conferences, so test registrations never reach Neon.
 
 `npm test` runs the API tests against a temporary in-memory PostgreSQL, so it needs no Neon account and never touches real data.
 
@@ -80,6 +84,8 @@ Errors always look like `{ "error": { "code", "message", "fields"? } }`, where `
 | `GET /api/conferences/:slug` | One conference with fees and published content |
 | `POST /api/registrations` | Public registration |
 | `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me` | Admin session (HttpOnly cookie) |
+| `PUT /api/admin/password`, `POST /api/admin/password/forgot`, `POST /api/admin/password/reset` | Change or reset the admin password |
+| `GET /api/admin/summary` | Registration and payment totals for the dashboard and reports |
 | `GET`, `POST /api/admin/conferences` | List, create |
 | `POST /api/admin/conferences/bulk` | Excel upload, up to 10, all or nothing |
 | `GET`, `PATCH`, `DELETE /api/admin/conferences/:id` | Read, edit (only the fields sent), delete |
@@ -90,7 +96,7 @@ Errors always look like `{ "error": { "code", "message", "fields"? } }`, where `
 
 ## Connecting the website
 
-One module at a time, checking with the smoke tests after each. Page layouts do not change. **Steps 1 to 3 are done.**
+One module at a time, checking with the smoke tests after each. Page layouts do not change. **Steps 1 to 3, 5, 6 and 9 are done**, with the venue part of step 4 and the dashboard and reports in step 10.
 
 To run the website locally, start the API (`npm run dev` in `server/`) and then the website (`npm run dev` in the main folder). On the live site, `/api` must lead to the API server.
 
@@ -100,17 +106,17 @@ To run the website locally, start the API (`npm run dev` in `server/`) and then 
 | 2. Types | `src/types/index.ts` | `isSample` becomes true or false; filter options type |
 | 3. Conference lists | `src/services/conferences.ts`, `HomePage`, `ConferencesPage`, `TopicsPage`, `ConferenceFinder`, `RegistrationPage` | Lists, filters, counts and the registration menu come from the API, with loading and "Try again" states |
 | 4. Event pages | `EventSiteLayout`, `ConferenceDetailsPage`, `ConferenceSections`, `ProgrammePage`, `VenuePage` | Show the conference's own description, highlights, programme and venue |
-| 5. Registration | `RegistrationPage` | Fees and deadlines from the API; submit; show the reference and the bank transfer details |
+| 5. Registration | `RegistrationPage` | Fees and deadlines from the API; submit; show the reference. The bank transfer details are added once ICF supplies them |
 | 6. Admin sign-in | `LoginPage`, `AdminLayout` | Real sign-in and sign-out; pages need a session |
 | 7. Admin conferences | `AdminData`, `ConferenceFormPage`, `ConferencesPage`, `BulkUploadDialog`, `bulkImport` | Save to the API. The fee table inputs are not yet part of the form's values |
 | 8. Admin content | `ContentPage` | Most fields are uncontrolled, so they need form state before they can be saved |
 | 9. Admin registrations, payments | `RegistrationsPage`, `PaymentsPage` | API lists; "Mark received" saves |
-| 10. Admin overview | `DashboardPage`, `ReportsPage`, `EmailsPage` | API data. Adds a small summary endpoint for the dashboard and report totals |
+| 10. Admin overview | `DashboardPage`, `ReportsPage`, `EmailsPage` | API data, with totals from the summary endpoint |
 | 11. Clean-up | `src/data/*.sample.ts`, `scripts/smoke-test.mjs` | Move what the seed needs, remove the rest; run the smoke tests against the API |
 
 ## Not included
 
 - Payment gateway, CCAvenue and automatic payment checks: outside the agreed scope.
-- Sending emails: notifications are recorded as "Queued" only, until an email provider is chosen.
+- Sending emails to participants: notifications are recorded as "Queued" only, until an email provider is chosen.
 - File uploads (conference images, gallery photographs, programme PDF, paper files): they need a file storage service.
 - Contact, enquiry, subscription, brochure and paper submission forms: not in the Phase 2 table list, so they stay as demonstrations for now.

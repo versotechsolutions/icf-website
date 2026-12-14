@@ -163,6 +163,18 @@ export async function fees(db: Db, conferenceId: string) {
   return rows;
 }
 
+/** Fees of several conferences at once, grouped by conference id. */
+export async function feesByConference(db: Db, ids: string[]) {
+  const { rows } = await db.query<{ id: string; fees: ConferenceFee[] }>(
+    `SELECT f.conference_id AS id,
+            json_agg(json_build_object('category', rc.name, 'preEnrolment', f.pre_enrolment, 'standard', f.standard) ORDER BY rc.sort_order) AS fees
+       FROM conference_fees f JOIN registration_categories rc ON rc.id = f.category_id
+      WHERE f.conference_id = ANY($1::uuid[]) GROUP BY f.conference_id`,
+    [ids],
+  );
+  return new Map(rows.map((r) => [r.id, r.fees]));
+}
+
 export async function insertDefaultFees(db: Db, conferenceId: string) {
   await db.query(
     `INSERT INTO conference_fees (conference_id, category_id, pre_enrolment, standard)

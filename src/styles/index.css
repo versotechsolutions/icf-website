@@ -93,6 +93,8 @@
     border-radius: 2px;
   }
   ::selection { background: var(--color-gold-300); color: var(--color-navy-950); }
+  /* Edge adds its own show-password icon; the password fields already have one. */
+  ::-ms-reveal { display: none; }
   /* Grid items may shrink below their content width (tables scroll inside instead of widening the page). */
   .grid > * { min-width: 0; }
 }

@@ -9,12 +9,17 @@ export function useForm<T extends string>(initial: Record<T, string>, schema: Sc
   const [values, setValues] = useState(initial);
   const [touched, setTouched] = useState<Partial<Record<T, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
-  const errors = validate(values, schema);
+  /** Messages from the API, shown until the visitor changes something. */
+  const [rejected, setRejected] = useState<Partial<Record<T, string>>>({});
+  const errors = { ...rejected, ...validate(values, schema) };
   const visibleErrors = Object.fromEntries(
     Object.entries(errors).filter(([k]) => submitted || touched[k as T]),
   ) as Partial<Record<T, string>>;
 
-  const set = (name: T, value: string) => setValues((v) => ({ ...v, [name]: value }));
+  const set = (name: T, value: string) => {
+    setRejected({});
+    setValues((v) => ({ ...v, [name]: value }));
+  };
 
   const field = (name: T) => ({
     name,
@@ -41,9 +46,10 @@ export function useForm<T extends string>(initial: Record<T, string>, schema: Sc
 
   const reset = () => {
     setValues(initial);
+    setRejected({});
     setTouched({});
     setSubmitted(false);
   };
 
-  return { values, set, field, errors: visibleErrors, errorCount: Object.keys(errors).length, submitted, handleSubmit, reset };
+  return { values, set, field, errors: visibleErrors, errorCount: Object.keys(errors).length, submitted, handleSubmit, reject: setRejected, reset };
 }

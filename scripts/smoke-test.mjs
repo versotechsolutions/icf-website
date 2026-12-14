@@ -1,4 +1,5 @@
-// End-to-end smoke test of the website. The API must be running (npm run dev in server/), with the sample conferences loaded.
+// End-to-end smoke test of the website. Start the API first with `npm run dev:temporary` in server/:
+// it uses a throwaway database, because these tests save registrations.
 // Usage: node scripts/smoke-test.mjs [baseUrl]   (run `npm run build && npm run preview` first)
 import puppeteer from 'puppeteer-core';
 import * as XLSX from 'xlsx';
@@ -29,6 +30,8 @@ async function test(name, fn) {
     console.log(`FAIL  ${name}\n      ${e.message}`);
   }
 }
+/** The browser logs every refused request; forget those a test causes on purpose. */
+const expectRefused = (status) => consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((e) => !e.includes(String(status))));
 const assert = (cond, msg) => {
   if (!cond) throw new Error(msg);
 };
@@ -157,14 +160,15 @@ await test('Event registration: Make payment opens the registration form in a po
   await page.waitForSelector('dialog[open] #f-fullName-error');
 });
 
-await test('No sample or demonstration wording on the website', async () => {
-  const paths = ['/', '/conferences', '/topics', '/registration', '/contact', '/event/icicgb-26', '/event/icetel-27/venue', '/event/icicgb-26/paper-submission', '/admin/login', '/admin', '/admin/payments'];
+async function checkWording(paths) {
   for (const p of paths) {
     await go(p);
     const found = (await page.$eval('body', (b) => b.innerText)).match(/sample data|sample(?! (abstract|full paper) template)|demo|live site/i);
     assert(!found, `"${found?.[0]}" shown on ${p}`);
   }
-});
+}
+await test('No sample or demonstration wording on the website', () =>
+  checkWording(['/', '/conferences', '/topics', '/registration', '/contact', '/event/icicgb-26', '/event/icetel-27/venue', '/event/icicgb-26/paper-submission', '/admin/login']));
 
 await test('Event Subscribe popup validates and captures the event link', async () => {
   await go('/event/icicgb-26');
@@ -252,7 +256,8 @@ await test('Registration: fee table pre-fills form, paper title required for aut
   await page.waitForSelector('#f-paperTitle-error');
 });
 
-await test('Registration completes with valid data', async () => {
+let registered;
+async function fillListener(choice) {
   await go('/registration');
   await page.type('#f-fullName', 'Test Listener');
   await page.type('#f-email', 'listener@example.org');
@@ -263,16 +268,31 @@ await test('Registration completes with valid data', async () => {
   await page.keyboard.press('Enter');
   await page.type('#f-institution', 'Example University');
   // The last conference is furthest away, so its registration is still open.
-  const conf = await page.$eval('#f-conference option:last-child', (o) => o.value);
+  const conf = choice?.conf ?? (await page.$eval('#f-conference option:last-child', (o) => o.value));
   await page.select('#f-conference', conf);
   await page.select('#f-category', 'Listener / Attendee');
-  const period = await page.$eval('#f-period', (s) => [...s.options].find((o) => !o.text.includes('(closed)'))?.value);
+  const period = choice?.period ?? (await page.$eval('#f-period', (s) => [...s.options].find((o) => !o.text.includes('(closed)'))?.value));
   assert(period, 'no open fee period for the chosen conference');
   await page.select('#f-period', period);
   await page.click('#f-consent');
+  return { conf, period };
+}
+
+await test('Registration completes with valid data', async () => {
+  const { conf, period } = await fillListener();
   await page.click('#register-form form button[type=submit]');
-  await page.waitForFunction(() => document.body.innerText.includes('Registration details checked'));
-  assert((await page.content()).includes(period === 'pre' ? '$200.00' : '$230.00'), 'listener fee not shown');
+  await page.waitForFunction(() => document.body.innerText.includes('Registration received'));
+  const saved = await text('#register-form [role=status]');
+  assert(/ICF-R-\d+/.test(saved), 'registration reference not shown');
+  assert(saved.includes(period === 'pre' ? '$200.00' : '$230.00'), 'listener fee not shown');
+  registered = { conf, period };
+});
+
+await test('Registration: the same person cannot register twice in one category', async () => {
+  await fillListener(registered);
+  await page.click('#register-form form button[type=submit]');
+  await page.waitForFunction(() => document.body.innerText.includes('already registered for this conference'));
+  expectRefused(409);
 });
 
 await test('Call for papers search filters themes', async () => {
@@ -438,15 +458,43 @@ await test('Mobile menu opens, expands a group and navigates', async () => {
   }
 });
 
-await test('Admin login validates then opens dashboard', async () => {
+/** Opens an admin page without a session and waits for the sign-in form it redirects to. */
+async function expectSignIn(p) {
+  await page.goto(base + p, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#f-password');
+  assert(path() === '/admin/login', `${p} opened without a sign-in`);
+}
+
+await test('Admin pages need a sign-in', async () => {
+  await expectSignIn('/admin');
+  await expectSignIn('/admin/registrations');
+  expectRefused(401);
+});
+
+await test('Admin login refuses a wrong password, then opens the dashboard', async () => {
   await go('/admin/login');
   await page.click('form button[type=submit]');
   await page.waitForSelector('#f-email-error');
   await page.type('#f-email', 'admin@example.org');
-  await page.type('#f-password', 'demo-password');
+  await page.type('#f-password', 'wrong-password');
+  await page.click('form button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('form [role=alert]')?.textContent.includes('not correct'));
+  expectRefused(401);
+  await page.$eval('#f-password', (el) => el.select());
+  await page.type('#f-password', 'test-password-123');
   await page.click('form button[type=submit]');
   await page.waitForFunction(() => location.pathname === '/admin');
   await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Dashboard');
+});
+
+await test('No sample or demonstration wording in the admin area', () => checkWording(['/admin', '/admin/registrations', '/admin/payments', '/admin/reports', '/admin/emails', '/admin/content']));
+
+await test('Admin registrations: the public registration is listed and can be searched', async () => {
+  await go('/admin/registrations');
+  const row = () => page.$eval('tbody', (t) => t.innerText);
+  assert((await row()).includes('listener@example.org'), 'registration not listed');
+  await page.type('#r-q', 'nobody-by-this-name');
+  await page.waitForFunction(() => document.querySelector('tbody').innerText.includes('No registrations match'));
 });
 
 await test('Admin conference delete confirmation removes row', async () => {
@@ -482,10 +530,14 @@ await test('Admin conference form validates dates', async () => {
 await test('Admin payments: mark bank transfer received', async () => {
   await go('/admin/payments');
   const [btn] = await page.$$('xpath/.//button[contains(., "Mark received")]');
-  assert(btn, 'no pending bank transfer in sample data');
-  const before = (await page.$$('xpath/.//button[contains(., "Mark received")]')).length;
+  assert(btn, 'no pending payment for the registration made above');
   await btn.click();
-  await page.waitForFunction((n) => [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Mark received')).length === n - 1, {}, before);
+  const [ok] = await page.$$('xpath/.//dialog[@open]//button[normalize-space(.)="Payment received"]');
+  await ok.click();
+  await page.waitForFunction(() => document.querySelector('tbody').innerText.includes('Successful'));
+  // Saved, so it is still there after a reload, and the registration is confirmed.
+  await go('/admin/registrations');
+  assert((await page.$eval('tbody', (t) => t.innerText)).includes('Confirmed'), 'registration not confirmed');
 });
 
 // ---- Admin: one common login, seven connected modules, Excel bulk upload ----
@@ -662,6 +714,57 @@ await test('Every internal link resolves to a real page', async () => {
   }
   assert(!broken.length, `broken internal links: ${broken.join(', ')}`);
   console.log(`      crawled ${seen.size} internal URLs`);
+});
+
+await test('Admin can change the password', async () => {
+  const change = async (from, to) => {
+    const [btn] = await page.$$('xpath/.//button[normalize-space(.)="Change password" and not(ancestor::dialog)]');
+    await btn.click();
+    await page.waitForSelector('dialog[open] #f-currentPassword');
+    await page.type('#f-currentPassword', from);
+    await page.type('#f-newPassword', to);
+    await page.type('#f-repeatPassword', to);
+    await page.click('dialog[open] button[type=submit]');
+  };
+  await go('/admin');
+  await change('not-the-password', 'smoke-password-456');
+  await page.waitForFunction(() => document.querySelector('#f-currentPassword-error')?.textContent.includes('not correct'));
+  expectRefused(400);
+  await go('/admin');
+  await change('test-password-123', 'smoke-password-456');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await go('/admin');
+  await change('smoke-password-456', 'test-password-123');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+});
+
+await test('Admin forgot password: asks for a link, and refuses an unusable one', async () => {
+  await go('/admin/login');
+  const [link] = await page.$$('xpath/.//a[normalize-space(.)="Forgot password?"]');
+  await link.click();
+  await page.waitForFunction(() => document.querySelector('h2')?.textContent === 'Forgot password');
+  await page.type('#f-email', 'admin@example.org');
+  await page.click('form button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent.includes('a link is on its way'));
+  await go('/admin/reset-password#token=not-a-real-link');
+  await page.type('#f-newPassword', 'smoke-password-456');
+  await page.type('#f-repeatPassword', 'smoke-password-457');
+  await page.click('form button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#f-repeatPassword-error')?.textContent.includes('do not match'));
+  await page.$eval('#f-repeatPassword', (el) => el.select());
+  await page.type('#f-repeatPassword', 'smoke-password-456');
+  await page.click('form button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('form [role=alert]')?.textContent.includes('expired or was already used'));
+  expectRefused(400);
+});
+
+await test('Admin sign out ends the session', async () => {
+  await go('/admin');
+  const [btn] = await page.$$('xpath/.//button[normalize-space(.)="Sign out"]');
+  await btn.click();
+  await page.waitForFunction(() => location.pathname === '/admin/login');
+  await expectSignIn('/admin');
+  expectRefused(401);
 });
 
 await test('No console errors during the run', async () => {

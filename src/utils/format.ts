@@ -18,6 +18,9 @@ export function formatDateRange(start: string, end: string) {
 /** "30 Oct 2026" */
 export const formatDate = (iso: string) => formatDateRange(iso, iso);
 
+/** Day (yyyy-mm-dd) of a saved date and time, in the visitor's time zone. */
+export const dayFromTimestamp = (timestamp: string) => new Date(timestamp).toLocaleDateString('en-CA');
+
 /** True once the given ISO day has fully passed in the visitor's time zone. */
 export function isPastDay(iso: string) {
   const now = new Date();

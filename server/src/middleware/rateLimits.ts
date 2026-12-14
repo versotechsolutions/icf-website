@@ -12,6 +12,25 @@ export const loginLimit = rateLimit({
   message: tooMany('Too many sign-in attempts. Try again in 15 minutes.'),
 });
 
+/** Wrong current passwords and unusable reset links. */
+export const passwordLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: tooMany('Too many attempts. Try again in 15 minutes.'),
+});
+
+/** Keeps the reset form from being used to flood an inbox. */
+export const forgotPasswordLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: tooMany('Too many reset links were requested. Try again in an hour.'),
+});
+
 /** Generous enough for a university where many people share one address. */
 export const registrationLimit = rateLimit({
   windowMs: 60 * 60 * 1000,

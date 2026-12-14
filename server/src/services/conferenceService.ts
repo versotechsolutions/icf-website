@@ -26,7 +26,8 @@ async function withFees(db: Db, id: string) {
 
 export async function listPublic(q: PublicListQuery) {
   const { items, total, page } = await conferences.listPublic(pool, q);
-  return paged(items, total, page, q.pageSize);
+  const fees = await conferences.feesByConference(pool, items.map((c) => c.id));
+  return paged(items.map((c) => ({ ...c, fees: fees.get(c.id) ?? [] })), total, page, q.pageSize);
 }
 
 export const facets = () => conferences.listingFacets(pool);

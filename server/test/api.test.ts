@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { SMTPServer } from 'smtp-server';
 
 const DB_PORT = 54329;
+const SMTP_PORT = 54331;
 const ORIGIN = 'http://localhost:5173';
 const ADMIN = { email: 'admin@example.org', password: 'test-password-123' };
 
@@ -23,6 +25,9 @@ Object.assign(process.env, {
   DB_POOL_MAX: '1',
   WEB_ORIGINS: ORIGIN,
   ADMIN_PASSWORD: ADMIN.password,
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(SMTP_PORT),
+  EMAIL_FROM: 'ICF <noreply@example.org>',
 });
 
 const serverDir = fileURLToPath(new URL('..', import.meta.url));
@@ -31,6 +36,18 @@ const script = async (name: string, ...args: string[]) =>
 
 const db = new PGlite();
 const dbServer = new PGLiteSocketServer({ db, port: DB_PORT, host: '127.0.0.1' });
+/** Receives the emails the API sends during the tests. */
+const inbox: string[] = [];
+const smtp = new SMTPServer({
+  authOptional: true,
+  disabledCommands: ['STARTTLS'],
+  onData(stream, _session, done) {
+    let raw = '';
+    stream.on('data', (part: Buffer) => (raw += part));
+    // Join lines that were wrapped for transport (quoted-printable).
+    stream.on('end', () => (inbox.push(raw.replace(/=\r\n/g, '').replace(/=3D/g, '=')), done()));
+  },
+});
 let base = '';
 let cookie = '';
 let stop = async () => {};
@@ -79,7 +96,8 @@ const paymentOf = async (reference: string) => (await call('GET', '/api/admin/pa
 
 before(async () => {
   await dbServer.start();
-  assert.match(await script('migrate'), /Applied: 001_initial_schema\.sql/);
+  await new Promise<void>((ready) => smtp.listen(SMTP_PORT, '127.0.0.1', ready));
+  assert.match(await script('migrate'), /Applied: 001_initial_schema\.sql, 002_password_resets\.sql/);
   assert.match(await script('migrate'), /already up to date/);
   await script('seed', '--sample');
   await script('seed', '--sample');
@@ -99,6 +117,7 @@ before(async () => {
 
 after(async () => {
   await stop();
+  await new Promise<void>((closed) => smtp.close(() => closed()));
   await dbServer.stop();
   await db.close();
 });
@@ -109,6 +128,7 @@ test('health check reports the database', async () => {
 
 test('public conference list matches the website filters and paging', async () => {
   const first = (await call('GET', '/api/conferences')).body;
+  assert.equal(first.items[0].fees.length, 6, 'fees are listed with each conference');
   assert.ok(first.total > 8);
   assert.equal(first.items.length, 8);
   assert.equal(first.items[0].isSample, true);
@@ -134,7 +154,7 @@ test('drafts are not public', async () => {
 });
 
 test('admin area needs a sign-in', async () => {
-  for (const path of ['conferences', 'registrations', 'payments', 'email-templates', 'me']) {
+  for (const path of ['conferences', 'registrations', 'payments', 'email-templates', 'summary', 'me']) {
     assert.equal((await call('GET', `/api/admin/${path}`)).status, 401, path);
   }
   assert.equal((await call('POST', '/api/admin/login', { ...ADMIN, password: 'wrong' })).status, 401);
@@ -232,6 +252,13 @@ test('payment status is managed by the admin and drives the registration', async
   assert.equal(paid.body.status, 'Successful');
   assert.equal(paid.body.history[0].changedBy, 'Test Admin');
   assert.equal((await call('GET', `/api/admin/registrations/${first.id}`)).body.status, 'Confirmed');
+
+  const totals = (await call('GET', '/api/admin/summary')).body;
+  assert.deepEqual(totals.payments, { Pending: 2, Successful: 1, Failed: 0, Refunded: 0 });
+  assert.equal(totals.registrations.reduce((n: number, r: { total: number }) => n + r.total, 0), 3);
+  assert.equal(totals.months.length, 6);
+  assert.equal(totals.months[5].total, 3, 'registrations this month');
+
   assert.equal((await call('POST', `/api/admin/registrations/${first.id}/cancel`)).status, 409, 'paid registration');
 
   await call('PATCH', path, { status: 'Refunded', note: 'Asked for a refund' });
@@ -255,6 +282,45 @@ test('email notifications are recorded from the templates', async () => {
   const t = { subject: 'New subject', body: 'New body', enabled: false };
   assert.equal((await call('PUT', '/api/admin/email-templates/reg-confirmation', t)).body.enabled, false);
   assert.equal((await call('PUT', '/api/admin/email-templates/none', t)).status, 404);
+});
+
+const signIn = (password: string) => call('POST', '/api/admin/login', { email: ADMIN.email, password }, { cookie: '' });
+
+test('an admin can change the password, which signs out other devices', async () => {
+  const other = (await signIn(ADMIN.password)).headers.get('set-cookie')!.split(';')[0];
+  const wrong = await call('PUT', '/api/admin/password', { currentPassword: 'not-the-password', newPassword: 'another-password-1' });
+  assert.ok(wrong.body.error.fields.currentPassword);
+  assert.ok((await call('PUT', '/api/admin/password', { currentPassword: ADMIN.password, newPassword: '7-chars' })).body.error.fields.newPassword);
+
+  assert.equal((await call('PUT', '/api/admin/password', { currentPassword: ADMIN.password, newPassword: 'another-password-1' })).status, 204);
+  assert.equal((await call('GET', '/api/admin/me')).status, 200, 'this device stays signed in');
+  assert.equal((await call('GET', '/api/admin/me', undefined, { cookie: other })).status, 401, 'other device');
+  assert.equal((await signIn(ADMIN.password)).status, 401, 'old password');
+});
+
+test('a forgotten password is reset with an emailed link that works once', async () => {
+  const forgot = (email: string) => call('POST', '/api/admin/password/forgot', { email });
+  assert.equal((await forgot('nobody@example.org')).status, 204, 'same reply for an unknown account');
+  assert.equal((await forgot(ADMIN.email)).status, 204);
+  for (let i = 0; i < 100 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(inbox.length, 1, 'one email, to the real account only');
+  assert.match(inbox[0], new RegExp(`To: ${ADMIN.email}`));
+  const token = inbox[0].match(/http:\/\/localhost:5173\/admin\/reset-password#token=([\w-]+)/)![1];
+
+  const reset = (t: string) => call('POST', '/api/admin/password/reset', { token: t, newPassword: '8-chars!' });
+  assert.equal((await reset('made-up-token')).status, 400);
+  assert.equal((await reset(token)).status, 204);
+  assert.equal((await reset(token)).status, 400, 'second use');
+  assert.equal((await call('GET', '/api/admin/me')).status, 401, 'every device is signed out');
+
+  const fresh = await signIn('8-chars!');
+  assert.equal(fresh.status, 200);
+  cookie = fresh.headers.get('set-cookie')!.split(';')[0];
+
+  await forgot(ADMIN.email);
+  for (let i = 0; i < 100 && inbox.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+  await db.query("UPDATE admin_password_resets SET expires_at = now() - interval '1 minute'");
+  assert.equal((await reset(inbox[1].match(/token=([\w-]+)/)![1])).status, 400, 'expired link');
 });
 
 test('errors do not leak internals, and signing out ends the session', async () => {

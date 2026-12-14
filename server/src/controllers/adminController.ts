@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
+import { pool } from '../db/pool.js';
 import { currentAdmin } from '../middleware/auth.js';
+import { summary } from '../repositories/summaryRepository.js';
 import * as conferences from '../services/conferenceService.js';
 import * as emails from '../services/emailService.js';
 import * as payments from '../services/paymentService.js';
@@ -9,6 +11,10 @@ import { uuidParam } from '../validation/common.js';
 import { adminListQuery, bulkInput, conferenceInput, conferencePatch } from '../validation/conferences.js';
 import { contentInput, sectionParam } from '../validation/content.js';
 import { paymentListQuery, paymentStatusInput, registrationListQuery } from '../validation/registrations.js';
+
+export const getSummary: RequestHandler = async (_req, res) => {
+  res.json(await summary(pool));
+};
 
 /* Conferences */
 

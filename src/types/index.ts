@@ -35,6 +35,8 @@ export interface Conference {
   endDate: string;
   /** Last day (ISO) of each registration fee period. */
   registrationDeadlines?: { pre: string; standard: string } | null;
+  /** Fees of this conference in US dollars. */
+  fees?: RegistrationFee[];
   mode: ConferenceMode;
   status: ConferenceStatus;
   featured?: boolean;

@@ -104,7 +104,9 @@ export function SegmentedFilter<T extends string>({ options, value, onChange, la
 export function downloadCsv(filename: string, rows: Record<string, string | number>[]) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
-  const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  // Text typed by visitors must not run as a formula when the file is opened in Excel.
+  const safe = (v: string | number) => (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v));
+  const esc = (v: string | number) => `"${safe(v).replace(/"/g, '""')}"`;
   const csv = [headers.join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
