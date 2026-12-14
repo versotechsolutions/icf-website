@@ -14,10 +14,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { eventQuickLinks } from '@/data/site';
-import { useSitePath } from '@/hooks/useEventSite';
+import { useEventSite, useSitePath } from '@/hooks/useEventSite';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { SupportEmail } from '@/components/ui/SupportEmail';
+import { SendError } from '@/components/forms/SendError';
+import { sendFailure, sendMessage } from '@/services/messages';
 import { TextField } from '@/components/forms/Fields';
 import { useForm } from '@/hooks/useForm';
 import { email, phone, required } from '@/utils/validation';
@@ -34,11 +35,29 @@ const linkIcons: Record<string, LucideIcon> = {
 };
 
 function BrochureForm({ onDone }: { onDone: () => void }) {
+  const event = useEventSite();
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const form = useForm(
     { name: '', email: '', phone: '', institution: '' },
     { name: [required('your full name')], email: [required('your email address'), email], phone: [phone], institution: [] },
   );
+  const submit = form.handleSubmit(async (v) => {
+    setSending(true);
+    setSendError('');
+    try {
+      const conference = event ? `${event.conference.acronym}: ${event.conference.title}` : null;
+      await sendMessage({ kind: 'brochure', ...v, conference });
+      setSent(true);
+    } catch (err) {
+      const failure = sendFailure(err);
+      form.reject(failure.fields);
+      setSendError(failure.message);
+    } finally {
+      setSending(false);
+    }
+  });
 
   if (sent)
     return (
@@ -46,7 +65,7 @@ function BrochureForm({ onDone }: { onDone: () => void }) {
         <p className="flex items-start gap-2 text-navy-900">
           <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-success" />
           <span>
-            Thank you, {form.values.name}. To receive the brochure, please email your request to <SupportEmail />.
+            Thank you, {form.values.name}. Your request has been sent, and the brochure will be emailed to {form.values.email}.
           </span>
         </p>
         <Button variant="secondary" onClick={onDone}>
@@ -56,15 +75,16 @@ function BrochureForm({ onDone }: { onDone: () => void }) {
     );
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(() => setSent(true))} className="grid gap-4">
+    <form noValidate onSubmit={submit} className="grid gap-4">
       <p className="text-sm text-muted">Share your details to receive the conference brochure. Fields marked * are required.</p>
       <TextField label="Full name" required autoComplete="name" {...form.field('name')} />
       <TextField label="Email address" required type="email" autoComplete="email" {...form.field('email')} />
       <TextField label="Phone number" type="tel" autoComplete="tel" {...form.field('phone')} />
       <TextField label="Organisation / institution" autoComplete="organization" {...form.field('institution')} />
-      <Button type="submit" className="justify-self-start">
+      <SendError message={sendError} />
+      <Button type="submit" className="justify-self-start" disabled={sending}>
         <Download aria-hidden className="size-4" />
-        Request brochure
+        {sending ? 'Sending…' : 'Request brochure'}
       </Button>
     </form>
   );

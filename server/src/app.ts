@@ -14,7 +14,10 @@ app.set('trust proxy', env.TRUST_PROXY);
 app.use(helmet());
 app.use(cors({ origin: env.WEB_ORIGINS, credentials: true }));
 app.use(sameSiteOnly);
-app.use(express.json({ limit: '300kb' }));
+// Paper submissions carry a Word file; every other request is small.
+const smallJson = express.json({ limit: '300kb' });
+const messageJson = express.json({ limit: '15mb' });
+app.use((req, res, next) => (req.path === '/api/messages' ? messageJson : smallJson)(req, res, next));
 app.use(cookieParser());
 
 app.use('/api/admin', adminRoutes);

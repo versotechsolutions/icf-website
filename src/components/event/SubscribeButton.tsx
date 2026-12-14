@@ -2,22 +2,23 @@ import { useState } from 'react';
 import { BellRing, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { useEventSite } from '@/hooks/useEventSite';
 import { useForm } from '@/hooks/useForm';
-import { submitSubscription } from '@/services/subscriptions';
+import { sendFailure, sendMessage } from '@/services/messages';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { SupportEmail } from '@/components/ui/SupportEmail';
+import { SendError } from '@/components/forms/SendError';
 import { TextField } from '@/components/forms/Fields';
 import { email, phone, required } from '@/utils/validation';
 
 /**
- * "Subscribe" button, kept in view on every event page by FloatingActions. Opens a popup asking for name, email and mobile; on submit the conference and its event link are
- * added automatically (see services/subscriptions.ts).
+ * "Subscribe" button, kept in view on every event page by FloatingActions. Opens a popup asking for name, email and mobile; the details are
+ * emailed to ICF support together with the conference and its event link.
  */
 export function SubscribeButton() {
   const { conference, base } = useEventSite()!;
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sendError, setSendError] = useState('');
   const eventUrl = `${window.location.origin}${base}`;
 
   const form = useForm(
@@ -32,14 +33,23 @@ export function SubscribeButton() {
   const close = () => {
     setOpen(false);
     setSentTo(null);
+    setSendError('');
     form.reset();
   };
 
   const submit = form.handleSubmit(async (v) => {
     setSending(true);
-    await submitSubscription({ name: v.subName, email: v.subEmail, mobile: v.subMobile, conference: `${conference.acronym}: ${conference.title}`, eventUrl });
-    setSending(false);
-    setSentTo(v.subName);
+    setSendError('');
+    try {
+      await sendMessage({ kind: 'subscribe', name: v.subName, email: v.subEmail, mobile: v.subMobile, conference: `${conference.acronym}: ${conference.title}`, eventUrl });
+      setSentTo(v.subName);
+    } catch (err) {
+      const failure = sendFailure(err);
+      form.reject({ subName: failure.fields.name, subEmail: failure.fields.email, subMobile: failure.fields.mobile });
+      setSendError(failure.message);
+    } finally {
+      setSending(false);
+    }
   });
 
   return (
@@ -59,8 +69,7 @@ export function SubscribeButton() {
           <div role="status">
             <CheckCircle2 aria-hidden className="size-9 text-success" />
             <p className="mt-3 text-ink/85">
-              Thank you, {sentTo}. To receive updates for {conference.acronym}, please email <SupportEmail /> with this event link:{' '}
-              <span className="break-all font-semibold text-navy-900">{eventUrl}</span>
+              Thank you, {sentTo}. You will receive updates about {conference.acronym} at {form.values.subEmail}.
             </p>
             <div className="mt-5 flex justify-end border-t border-rule pt-4">
               <Button onClick={close}>Close</Button>
@@ -72,6 +81,7 @@ export function SubscribeButton() {
             <TextField label="Name" required autoComplete="name" {...form.field('subName')} />
             <TextField label="Email address" required type="email" autoComplete="email" {...form.field('subEmail')} />
             <TextField label="Mobile number" required type="tel" autoComplete="tel" placeholder="+91 98765 43210" {...form.field('subMobile')} />
+            <SendError message={sendError} />
             <div className="flex justify-end border-t border-rule pt-4">
               <Button type="submit" disabled={sending}>
                 {sending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />}

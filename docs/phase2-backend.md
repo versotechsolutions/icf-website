@@ -21,6 +21,8 @@ For the live database, run `npm run db:seed` without `--sample`. All of these co
 
 **Passwords:** a signed-in admin can use Change password in the sidebar. "Forgot password?" on the sign-in page emails a link that works once, for 30 minutes. It needs the `SMTP_` settings and `EMAIL_FROM` in `.env` (see `.env.example`); without them, the email is printed in the API terminal during development, and the live server says that reset by email is not available. Set `NODE_ENV=production` on the live server.
 
+**Support inbox:** new registrations and the website forms (Contact, Enquiry, Download brochure, Paper submission with its Word file, Subscribe) are emailed to `SUPPORT_EMAIL`, with Reply-To set to the visitor. Every email, including password links to the admin, is sent from the support mailbox (Hostinger, `smtp.hostinger.com`, port 465). The admin account itself signs in with the ICF official address.
+
 **Website smoke tests:** start the API with `npm run dev:temporary` instead of `npm run dev`. It uses a throwaway database with the sample conferences, so test registrations never reach Neon.
 
 `npm test` runs the API tests against a temporary in-memory PostgreSQL, so it needs no Neon account and never touches real data.
@@ -82,7 +84,8 @@ Errors always look like `{ "error": { "code", "message", "fields"? } }`, where `
 | `GET /api/conferences` | Listed conferences. Filters: `topic`, `country`, `month`, `continent`, `keyword`, `page`, `pageSize` |
 | `GET /api/conference-facets` | Months, countries and topic counts for the filters |
 | `GET /api/conferences/:slug` | One conference with fees and published content |
-| `POST /api/registrations` | Public registration |
+| `POST /api/registrations` | Public registration (also emailed to the support inbox) |
+| `POST /api/messages` | Website forms, emailed to the support inbox |
 | `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me` | Admin session (HttpOnly cookie) |
 | `PUT /api/admin/password`, `POST /api/admin/password/forgot`, `POST /api/admin/password/reset` | Change or reset the admin password |
 | `GET /api/admin/summary` | Registration and payment totals for the dashboard and reports |

@@ -31,6 +31,15 @@ export const forgotPasswordLimit = rateLimit({
   message: tooMany('Too many reset links were requested. Try again in an hour.'),
 });
 
+/** Website forms that email the support inbox. */
+export const messageLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: tooMany('Too many messages from this network. Try again later.'),
+});
+
 /** Generous enough for a university where many people share one address. */
 export const registrationLimit = rateLimit({
   windowMs: 60 * 60 * 1000,

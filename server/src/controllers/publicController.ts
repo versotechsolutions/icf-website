@@ -2,8 +2,10 @@ import type { RequestHandler } from 'express';
 import { pool } from '../db/pool.js';
 import { listTopics } from '../repositories/topicRepository.js';
 import * as conferences from '../services/conferenceService.js';
+import { sendMessage } from '../services/messageService.js';
 import * as registrations from '../services/registrationService.js';
 import { publicListQuery, slugParam } from '../validation/conferences.js';
+import { messageInput } from '../validation/messages.js';
 import { registrationInput } from '../validation/registrations.js';
 
 export const health: RequestHandler = async (_req, res) => {
@@ -30,6 +32,11 @@ export const conferenceFacets: RequestHandler = async (_req, res) => {
 
 export const getConference: RequestHandler = async (req, res) => {
   res.json(await conferences.getPublic(slugParam.parse(req.params).slug));
+};
+
+export const message: RequestHandler = async (req, res) => {
+  await sendMessage(messageInput.parse(req.body));
+  res.status(204).end();
 };
 
 export const register: RequestHandler = async (req, res) => {

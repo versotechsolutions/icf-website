@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import type { Attachment } from 'nodemailer/lib/mailer/index.js';
 import { env } from '../config/env.js';
 
 const isLocal = env.SMTP_HOST === '127.0.0.1' || env.SMTP_HOST === 'localhost';
@@ -17,7 +18,29 @@ const transport = env.SMTP_HOST
 /** Without an email account, development prints emails in the terminal; a live server cannot send any. */
 export const canSendEmail = Boolean(transport) || env.NODE_ENV !== 'production';
 
-export async function sendEmail(message: { to: string; subject: string; text: string }) {
-  if (transport) await transport.sendMail({ from: env.EMAIL_FROM, ...message });
-  else console.log(`\n--- Email not sent (no email account in server/.env) ---\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n---`);
+interface Message {
+  to: string;
+  subject: string;
+  text: string;
+  /** Where "Reply" in the mail program goes. */
+  replyTo?: string;
+  attachments?: Attachment[];
 }
+
+export async function sendEmail(message: Message) {
+  if (transport) await transport.sendMail({ from: env.EMAIL_FROM, ...message });
+  else {
+    const files = message.attachments?.map((a) => `\nAttachment: ${a.filename}`).join('') ?? '';
+    console.log(`\n--- Email not sent (no email account in server/.env) ---\nTo: ${message.to}\nReply-To: ${message.replyTo ?? '-'}\nSubject: ${message.subject}${files}\n\n${message.text}\n---`);
+  }
+}
+
+/** Sends to the ICF support inbox (SUPPORT_EMAIL). */
+export const sendToSupport = (message: Omit<Message, 'to'>) => sendEmail({ to: env.SUPPORT_EMAIL ?? 'SUPPORT_EMAIL (not set)', ...message });
+
+/** Lines of "Label: value", leaving out empty values. */
+export const details = (fields: Record<string, string | number | null | undefined>) =>
+  Object.entries(fields)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n');

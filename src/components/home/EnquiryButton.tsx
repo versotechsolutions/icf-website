@@ -3,17 +3,17 @@ import { CheckCircle2, MessageSquare, Send } from 'lucide-react';
 import { useForm } from '@/hooks/useForm';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { SupportEmail } from '@/components/ui/SupportEmail';
+import { SendError } from '@/components/forms/SendError';
+import { sendFailure, sendMessage } from '@/services/messages';
 import { TextAreaField, TextField } from '@/components/forms/Fields';
 import { email, maxLength, minLength, phone, required } from '@/utils/validation';
 
-/**
- * Small floating "Enquiry" button (home page) that opens a quick enquiry popup.
- * The form is not connected to the API yet, so the visitor is asked to email the enquiry.
- */
+/** Small floating "Enquiry" button (home page) that opens a quick enquiry popup. The enquiry is emailed to ICF support. */
 export function EnquiryButton() {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
 
   const form = useForm(
     { enqName: '', enqMobile: '', enqEmail: '', enqMessage: '' },
@@ -28,8 +28,24 @@ export function EnquiryButton() {
   const close = () => {
     setOpen(false);
     setSent(false);
+    setSendError('');
     form.reset();
   };
+
+  const submit = form.handleSubmit(async (v) => {
+    setSending(true);
+    setSendError('');
+    try {
+      await sendMessage({ kind: 'enquiry', name: v.enqName, mobile: v.enqMobile, email: v.enqEmail, message: v.enqMessage });
+      setSent(true);
+    } catch (err) {
+      const failure = sendFailure(err);
+      form.reject(failure.fields);
+      setSendError(failure.message);
+    } finally {
+      setSending(false);
+    }
+  });
 
   return (
     <>
@@ -48,22 +64,23 @@ export function EnquiryButton() {
           <div role="status">
             <CheckCircle2 aria-hidden className="size-9 text-success" />
             <p className="mt-3 text-ink/85">
-              Thank you, {form.values.enqName}. To send your enquiry, please email it to <SupportEmail />.
+              Thank you, {form.values.enqName}. Your enquiry has been sent. We will reply to {form.values.enqEmail}.
             </p>
             <div className="mt-5 flex justify-end border-t border-rule pt-4">
               <Button onClick={close}>Close</Button>
             </div>
           </div>
         ) : (
-          <form noValidate onSubmit={form.handleSubmit(() => setSent(true))} className="grid gap-4">
+          <form noValidate onSubmit={submit} className="grid gap-4">
             <TextField label="Name" required autoComplete="name" {...form.field('enqName')} />
             <TextField label="Mobile number" required type="tel" autoComplete="tel" placeholder="+91 98765 43210" {...form.field('enqMobile')} />
             <TextField label="Email address" required type="email" autoComplete="email" {...form.field('enqEmail')} />
             <TextAreaField label="Enquiry message" required rows={4} {...form.field('enqMessage')} />
+            <SendError message={sendError} />
             <div className="flex justify-end border-t border-rule pt-4">
-              <Button type="submit">
+              <Button type="submit" disabled={sending}>
                 <Send aria-hidden className="size-4" />
-                Submit
+                {sending ? 'Sending…' : 'Submit'}
               </Button>
             </div>
           </form>

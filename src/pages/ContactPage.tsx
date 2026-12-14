@@ -8,7 +8,8 @@ import { useForm } from '@/hooks/useForm';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
-import { SupportEmail } from '@/components/ui/SupportEmail';
+import { SendError } from '@/components/forms/SendError';
+import { sendFailure, sendMessage } from '@/services/messages';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/forms/Fields';
 import { CountryCombobox } from '@/components/forms/CountryCombobox';
 import { checked, email, maxLength, minLength, phone, required, selectRequired } from '@/utils/validation';
@@ -23,6 +24,8 @@ export default function ContactPage() {
   usePageMeta('Contact us', 'Contact International Conference Forum (ICF) about registration, paper submission, upcoming conferences or collaboration.');
   const [params] = useSearchParams();
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
 
   const form = useForm(
     {
@@ -49,6 +52,21 @@ export default function ContactPage() {
     },
   );
 
+  const submit = form.handleSubmit(async ({ consent, ...v }) => {
+    setSending(true);
+    setSendError('');
+    try {
+      await sendMessage({ kind: 'contact', ...v, consent: consent === 'true' });
+      setSent(true);
+    } catch (err) {
+      const failure = sendFailure(err);
+      form.reject(failure.fields);
+      setSendError(failure.message);
+    } finally {
+      setSending(false);
+    }
+  });
+
   return (
     <>
       <PageHeader title="Contact us" crumbs={[{ label: 'Contact us' }]} intro={contactIntro[0]} />
@@ -62,9 +80,9 @@ export default function ContactPage() {
           {sent ? (
             <div role="status" className="mt-8 rounded-[var(--radius-lg)] border border-success/30 bg-success/5 p-8">
               <CheckCircle2 aria-hidden className="size-9 text-success" />
-              <h3 className="mt-4 text-h3">Enquiry ready to send</h3>
+              <h3 className="mt-4 text-h3">Enquiry sent</h3>
               <p className="mt-2 text-ink/85">
-                Thank you, {form.values.fullName}. To send your {form.values.enquiryType.toLowerCase()} enquiry, please email it to <SupportEmail />.
+                Thank you, {form.values.fullName}. Your {form.values.enquiryType.toLowerCase()} enquiry has been sent. We will reply to {form.values.email}.
               </p>
               <Button
                 variant="secondary"
@@ -78,7 +96,7 @@ export default function ContactPage() {
               </Button>
             </div>
           ) : (
-            <form noValidate onSubmit={form.handleSubmit(() => setSent(true))} className="mt-8 grid gap-5 sm:grid-cols-2">
+            <form noValidate onSubmit={submit} className="mt-8 grid gap-5 sm:grid-cols-2">
               {form.submitted && form.errorCount > 0 && (
                 <div role="alert" className="rounded-[var(--radius-md)] border border-danger/40 bg-danger/5 px-4 py-3 text-[0.95rem] text-danger sm:col-span-2">
                   {form.errorCount === 1 ? 'One field needs attention.' : `${form.errorCount} fields need attention.`} Check the highlighted fields below.
@@ -120,10 +138,11 @@ export default function ContactPage() {
                   }
                 />
               </div>
+              <SendError message={sendError} className="sm:col-span-2" />
               <div className="sm:col-span-2">
-                <Button type="submit" size="lg">
+                <Button type="submit" size="lg" disabled={sending}>
                   <Send aria-hidden className="size-4" />
-                  Submit enquiry
+                  {sending ? 'Sending…' : 'Submit enquiry'}
                 </Button>
               </div>
             </form>

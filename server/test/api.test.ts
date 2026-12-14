@@ -14,6 +14,7 @@ import { SMTPServer } from 'smtp-server';
 
 const DB_PORT = 54329;
 const SMTP_PORT = 54331;
+const SUPPORT = 'support@example.org';
 const ORIGIN = 'http://localhost:5173';
 const ADMIN = { email: 'admin@example.org', password: 'test-password-123' };
 
@@ -28,6 +29,7 @@ Object.assign(process.env, {
   SMTP_HOST: '127.0.0.1',
   SMTP_PORT: String(SMTP_PORT),
   EMAIL_FROM: 'ICF <noreply@example.org>',
+  SUPPORT_EMAIL: SUPPORT,
 });
 
 const serverDir = fileURLToPath(new URL('..', import.meta.url));
@@ -37,17 +39,24 @@ const script = async (name: string, ...args: string[]) =>
 const db = new PGlite();
 const dbServer = new PGLiteSocketServer({ db, port: DB_PORT, host: '127.0.0.1' });
 /** Receives the emails the API sends during the tests. */
-const inbox: string[] = [];
+const inbox: { to: string; raw: string }[] = [];
 const smtp = new SMTPServer({
   authOptional: true,
   disabledCommands: ['STARTTLS'],
-  onData(stream, _session, done) {
+  onData(stream, session, done) {
     let raw = '';
     stream.on('data', (part: Buffer) => (raw += part));
+    const to = session.envelope.rcptTo.map((r) => r.address).join();
     // Join lines that were wrapped for transport (quoted-printable).
-    stream.on('end', () => (inbox.push(raw.replace(/=\r\n/g, '').replace(/=3D/g, '=')), done()));
+    stream.on('end', () => (inbox.push({ to, raw: raw.replace(/=\r\n/g, '').replace(/=3D/g, '=') }), done()));
   },
 });
+/** Waits for at least `count` emails to one address, and returns them. */
+async function mailTo(address: string, count: number) {
+  const mails = () => inbox.filter((m) => m.to === address).map((m) => m.raw);
+  for (let i = 0; i < 100 && mails().length < count; i++) await new Promise((r) => setTimeout(r, 50));
+  return mails();
+}
 let base = '';
 let cookie = '';
 let stop = async () => {};
@@ -239,6 +248,27 @@ test('registration stores the fee from the database, not from the browser', asyn
   assert.equal(rows.rows[0].n, 1, 'one participant record for one person');
 });
 
+test('new registrations and website forms are emailed to the support inbox', async () => {
+  const alerts = await mailTo(SUPPORT, 3);
+  assert.equal(alerts.filter((m) => /Subject: New registration ICF-R-/.test(m)).length, 3, 'one alert per saved registration');
+  assert.match(alerts[0], /Reply-To: listener@example\.org/i);
+
+  const contact = { kind: 'contact', fullName: 'Asha Visitor', email: 'asha@example.org', country: 'India', subject: 'Venue question', enquiryType: 'General Enquiry', message: 'Is the venue close to the airport, please?', consent: true };
+  assert.equal((await call('POST', '/api/messages', contact)).status, 204);
+  const [mail] = (await mailTo(SUPPORT, 4)).slice(3);
+  assert.match(mail, /Reply-To: asha@example\.org/);
+  assert.match(mail, /close to the airport/);
+  assert.equal((await call('POST', '/api/messages', { ...contact, consent: false })).status, 400);
+  assert.equal((await call('POST', '/api/messages', { kind: 'unknown' })).status, 400);
+
+  const paper = { kind: 'paper', fullName: 'Asha Visitor', email: 'asha@example.org', paperTitle: 'Test paper', institution: 'Example University', conferenceName: 'ICAT-99', conferenceDate: '2099-01-01', conferenceCity: 'Pune', conferenceCountry: 'India', presentationMode: 'Online presentation', fileName: 'paper.docx' };
+  const notWord = await call('POST', '/api/messages', { ...paper, fileData: Buffer.from('plain text').toString('base64') });
+  assert.ok(notWord.body.error.fields.paperFile, 'a renamed text file is refused');
+  const word = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('rest of the document')]);
+  assert.equal((await call('POST', '/api/messages', { ...paper, fileData: word.toString('base64') })).status, 204);
+  assert.match((await mailTo(SUPPORT, 5))[4], /Content-Disposition: attachment; filename=paper\.docx/);
+});
+
 test('payment status is managed by the admin and drives the registration', async () => {
   const [first, second] = (await call('GET', '/api/admin/registrations?conference=icat-99')).body.items;
   const payment = await paymentOf(first.ref);
@@ -302,10 +332,9 @@ test('a forgotten password is reset with an emailed link that works once', async
   const forgot = (email: string) => call('POST', '/api/admin/password/forgot', { email });
   assert.equal((await forgot('nobody@example.org')).status, 204, 'same reply for an unknown account');
   assert.equal((await forgot(ADMIN.email)).status, 204);
-  for (let i = 0; i < 100 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 50));
-  assert.equal(inbox.length, 1, 'one email, to the real account only');
-  assert.match(inbox[0], new RegExp(`To: ${ADMIN.email}`));
-  const token = inbox[0].match(/http:\/\/localhost:5173\/admin\/reset-password#token=([\w-]+)/)![1];
+  const [mail] = await mailTo(ADMIN.email, 1);
+  assert.ok(!inbox.some((m) => m.to === 'nobody@example.org'), 'no email to an unknown account');
+  const token = mail.match(/http:\/\/localhost:5173\/admin\/reset-password#token=([\w-]+)/)![1];
 
   const reset = (t: string) => call('POST', '/api/admin/password/reset', { token: t, newPassword: '8-chars!' });
   assert.equal((await reset('made-up-token')).status, 400);
@@ -318,9 +347,9 @@ test('a forgotten password is reset with an emailed link that works once', async
   cookie = fresh.headers.get('set-cookie')!.split(';')[0];
 
   await forgot(ADMIN.email);
-  for (let i = 0; i < 100 && inbox.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+  const second = (await mailTo(ADMIN.email, 2))[1];
   await db.query("UPDATE admin_password_resets SET expires_at = now() - interval '1 minute'");
-  assert.equal((await reset(inbox[1].match(/token=([\w-]+)/)![1])).status, 400, 'expired link');
+  assert.equal((await reset(second.match(/token=([\w-]+)/)![1])).status, 400, 'expired link');
 });
 
 test('errors do not leak internals, and signing out ends the session', async () => {

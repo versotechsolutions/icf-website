@@ -180,10 +180,10 @@ await test('Event Subscribe popup validates and captures the event link', async 
   await page.type('#f-subName', 'Test Subscriber');
   await page.type('#f-subEmail', 'subscriber@example.org');
   await page.type('#f-subMobile', '+91 98765 43210');
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/messages'));
   await page.click('dialog[open] button[type=submit]');
+  assert(JSON.parse((await sent).postData()).eventUrl.endsWith('/event/icicgb-26'), 'event link not captured');
   await page.waitForSelector('dialog[open] [role=status]');
-  const text = await page.$eval('dialog[open] [role=status]', (d) => d.textContent);
-  assert(text.includes('/event/icicgb-26'), 'event link not captured');
   await page.keyboard.press('Escape');
 });
 
@@ -233,7 +233,7 @@ await test('Contact form blocks empty submit and accepts valid input', async () 
   await page.type('#f-message', 'I would like to know about registration categories.');
   await page.click('#f-consent');
   await page.click('form button[type=submit]');
-  await page.waitForFunction(() => document.body.innerText.includes('Enquiry ready to send'));
+  await page.waitForFunction(() => document.body.innerText.includes('Enquiry sent'));
 });
 
 await test('Contact email validation message', async () => {
@@ -295,6 +295,29 @@ await test('Registration: the same person cannot register twice in one category'
   expectRefused(409);
 });
 
+await test('Paper submission sends the details and the Word file', async () => {
+  await go('/event/icicgb-26/paper-submission');
+  const values = { fullName: 'Test Author', email: 'author@example.org', paperTitle: 'A test paper', institution: 'Example University', conferenceName: 'ICICGB-26', conferenceCity: 'Nagoya' };
+  for (const [id, v] of Object.entries(values)) await page.type(`#f-${id}`, v);
+  await page.$eval('#f-conferenceDate', (el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '2026-12-14');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const c = await page.$('#f-conferenceCountry');
+  await c.click();
+  await c.type('Japan');
+  await page.keyboard.press('Enter');
+  await page.select('#f-presentationMode', 'Online presentation');
+  const docx = join(mkdtempSync(join(tmpdir(), 'icf-paper-')), 'test-paper.docx');
+  writeFileSync(docx, Buffer.from('PK\x03\x04 test document'));
+  await (await page.$('#f-paperFile')).uploadFile(docx);
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/messages'));
+  await page.click('form button[type=submit]');
+  const body = JSON.parse((await sent).postData());
+  assert(body.kind === 'paper' && body.fileName === 'test-paper.docx' && body.fileData.length > 0, 'file not sent');
+  await page.waitForFunction(() => document.body.innerText.includes('has been sent to ICF'));
+});
+
 await test('Call for papers search filters themes', async () => {
   await go('/call-for-papers');
   await page.type('#cfp-search', 'blockchain');
@@ -318,6 +341,10 @@ await test('Download brochure opens modal form with validation', async () => {
   await page.waitForFunction(() => document.querySelector('dialog')?.open === true);
   await page.click('dialog button[type=submit]');
   await page.waitForSelector('dialog [aria-invalid=true]');
+  await page.type('#f-name', 'Test Reader');
+  await page.type('#f-email', 'reader@example.org');
+  await page.click('dialog button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('brochure will be emailed to reader@example.org'));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('dialog')?.open === false);
 });
