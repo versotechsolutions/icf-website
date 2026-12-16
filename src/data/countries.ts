@@ -207,10 +207,13 @@ const rows: [string, string, string, Continent][] = [
 
 export const countries: Country[] = rows.map(([code, name, slug, continent]) => ({ code, name, slug, continent }));
 
+/** Countries offered when browsing conferences. India is left out at ICF's request; visitors can still choose it as their own country on forms. */
+export const conferenceCountries = countries.filter((c) => c.code !== 'IN');
+
 export const continents: Continent[] = ['Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'];
 
 /** Popular destinations shown as quick country links on the listing page (to be confirmed by ICF). */
-export const popularCountryCodes = ['IN', 'JP', 'AE', 'GB', 'US', 'CA', 'SG', 'AU', 'MY', 'TH', 'DE', 'FR'];
+export const popularCountryCodes = ['JP', 'AE', 'GB', 'US', 'CA', 'SG', 'AU', 'MY', 'TH', 'DE', 'FR'];
 
 export const countryByCode = (code?: string | null) => countries.find((c) => c.code === code);
 export const countryBySlug = (slug?: string | null) => countries.find((c) => c.slug === slug);

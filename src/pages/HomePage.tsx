@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Handshake, Lightbulb, MessageSquareQuote, TrendingUp, Users } from 'lucide-react';
 import { aboutIntro, mission, pillars, vision } from '@/data/content';
-import { continents, countries } from '@/data/countries';
+import { conferenceCountries, continents } from '@/data/countries';
 import { topics } from '@/data/topics';
 import { site } from '@/data/site';
 import { listConferences } from '@/services/conferences';
@@ -170,7 +170,7 @@ const continentTabId = (c: Continent) => `tab-${c.toLowerCase().replace(/\s+/g, 
 
 function ByContinent() {
   const [active, setActive] = useState<Continent>('Asia');
-  const here = countries.filter((c) => c.continent === active).sort((a, b) => a.name.localeCompare(b.name));
+  const here = conferenceCountries.filter((c) => c.continent === active).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <section className="bg-navy-900 py-20 text-white lg:py-24" aria-labelledby="continent-heading">
       <Container className="grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-16">

@@ -1,7 +1,7 @@
 /** Conference data from the API. Public lists hold only published conferences that have not finished. */
 import { ApiError, apiGet } from '@/services/api';
-import { countryByCode } from '@/data/countries';
-import type { Conference, ConferenceFacets, ConferenceQuery, Country, Paged } from '@/types';
+import { conferenceCountries } from '@/data/countries';
+import type { Conference, ConferenceFacets, ConferenceQuery, Paged } from '@/types';
 
 /** The most the API returns in one page. */
 const MAX_PAGE_SIZE = 50;
@@ -32,9 +32,8 @@ export async function getConferenceFacets(): Promise<ConferenceFacets> {
   const { months, countries, topics } = await apiGet<{ months: string[]; countries: string[]; topics: Record<string, number> }>('/conference-facets');
   return {
     months,
-    countries: countries
-      .map((code) => countryByCode(code))
-      .filter((c): c is Country => Boolean(c))
+    countries: conferenceCountries
+      .filter((c) => countries.includes(c.code))
       .sort((a, b) => a.name.localeCompare(b.name)),
     topics,
   };
